@@ -626,3 +626,29 @@ Options:
 
 Answer: A. Use price-list entries valid on the server's site-local date at evaluation, with ERPNext's normal customer, UOM and quantity precedence within the order's selling price list. A negotiated customer price in the price list is the reference for that customer, which matches the policy's remedy that Finance changes the price list.
 Approved by: sandbox-operator (simulated Larkspur approver)
+
+## D26: Should a planning revision expand the invalid-measurement classification to incorporate D22 before implementation?
+
+Requirement: R8
+Finding: contract cannot be met
+Source: implement agent
+Why it matters: Build-plan task 1 requires approved D22-D25 answers and a planning revision incorporating them before implementation. The answers exist, but the plan and contracts still reserve -1 exclusively for missing prices or a zero order reference total and explicitly prohibit guessing an expanded classification. Implementing D22 now would require either violating that classification or making an independent business decision in the adapter.
+
+Context: D22 requires refusing a submit or Update Items change with any non-positive reference rate, even when the order reference total is positive. For example, two quantity-one rows with reference/final rates of 100/100 and 0/0 have an existing price on both rows, a positive reference total of 100 and an aggregate reduction of 0 basis points. C1 allows submission at 0 basis points, but D22 requires refusal for the zero-reference row. The plan does not permit classifying this case as -1, and no other invalid-measurement input exists. D23-D25 are also answered but remain described as open in the protected planning artifacts. A person must arrange the planning revision; the implement agent cannot edit the plan or contracts.
+
+```python
+# specs/LFS-1/contracts.py:195-200
+spec.trusted(
+	"T1",
+	guards="ERPNext server price lookup, Sales Order item and discount fields, tax/UOM/currency and basis-point conversion",
+	assumes="the adapter supplies the authoritative per-line non-offsetting combined reduction rounded half-up once to basis points and faithfully classifies missing prices or a zero reference total",
+	test="larkspur\\setup\\test_discount_approval.py::test_discount_measurement_boundary",
+)
+```
+
+Options:
+- A. Arrange a planning revision that expands -1 to include all D22-invalid numeric cases, updates T1 and its tests accordingly, pins C17 to preserve under D23, and incorporates D24-D25's approved pricing context (recommended). Consequence: the existing refusal directive can cover invalid measurements without adding adapter business decisions, and implementation can proceed against a complete plan.
+- B. Arrange a planning revision that adds a separate invalid-numeric input classification and explicit denial contract, while also incorporating D23-D25. Consequence: the finite domain and exhaustive verification size change, but exceptional numeric failures can have a distinct directive.
+
+Answer:
+Approved by:
