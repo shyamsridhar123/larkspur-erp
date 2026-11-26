@@ -1,22 +1,36 @@
 #!/usr/bin/env bash
-# Run the larkspur app's Frappe tests inside the sandbox on a separate throwaway site,
-# the same way CI does. The live site (larkspur.localhost) is never used for tests.
+# Run the larkspur app's Frappe tests against the CHECKED-OUT code, on a separate throwaway site
+# (test.localhost), the way CI does. The live site (larkspur.localhost) is never used, and the
+# running services keep the deployed image.
+#
+# Each bench command runs in a one-off container from the deployed image with this repository's
+# working tree bind-mounted over the app baked into the image, so a branch's new code, patches and
+# tests are what get migrated and tested. (Until 2026-11-26 this script ran tests inside the live
+# backend container, which held the last deployed commit, not the branch under test.)
+#
+#   bash sandbox/test-app.sh                                   # all larkspur tests
+#   bash sandbox/test-app.sh --module larkspur.setup.test_x    # extra args go to bench run-tests
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 [ -f .env ] || cp .env.example .env
 set -a; . ./.env; set +a
 TEST_SITE="${TEST_SITE:-test.localhost}"
+export MSYS_NO_PATHCONV=1  # Git Bash: keep container paths such as /home/frappe intact
+
+repo="$(cd .. && (pwd -W 2>/dev/null || pwd))"  # a Windows path for Docker Desktop under Git Bash
+app=/home/frappe/frappe-bench/apps/larkspur
 
 dc() { docker compose --env-file .env -f compose.yaml "$@"; }
+bench_run() {
+  dc run --rm --no-deps -T -e PYTHONDONTWRITEBYTECODE=1 -v "${repo}:${app}" \
+    --entrypoint bash backend -c "cd /home/frappe/frappe-bench && $1"
+}
 
-if ! dc exec -T backend test -d "sites/${TEST_SITE}"; then
-  dc exec -T backend bench new-site "$TEST_SITE" \
-    --mariadb-user-host-login-scope='%' \
-    --admin-password "$ADMIN_PASSWORD" \
-    --db-root-username root --db-root-password "$DB_ROOT_PASSWORD" \
-    --install-app erpnext --install-app larkspur
+if ! bench_run "test -d sites/${TEST_SITE}"; then
+  bench_run "bench new-site ${TEST_SITE} --mariadb-user-host-login-scope='%' \
+    --admin-password '${ADMIN_PASSWORD}' --db-root-username root --db-root-password '${DB_ROOT_PASSWORD}' \
+    --install-app erpnext --install-app larkspur"
 fi
-dc exec -T backend bench --site "$TEST_SITE" migrate
-dc exec -T backend bench --site "$TEST_SITE" set-config allow_tests true
-dc exec -T backend bench --site "$TEST_SITE" run-tests --app larkspur "$@"
+bench_run "bench --site ${TEST_SITE} migrate && bench --site ${TEST_SITE} set-config allow_tests true \
+  && bench --site ${TEST_SITE} run-tests --app larkspur $*"
