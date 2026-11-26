@@ -1,0 +1,12 @@
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+node_modules
+sandbox
+factory-runs
+specs
+.factory
+.ontofactory
+graphify-out
