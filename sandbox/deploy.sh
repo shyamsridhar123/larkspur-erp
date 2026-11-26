@@ -8,6 +8,12 @@ cd "$here"
 set -a; . ./.env; set +a
 
 rev="$(git -C .. rev-parse --short HEAD 2>/dev/null || echo dev)"
+# The image is built from the working tree, so a dirty tree would deploy code that the
+# revision label does not describe. Refuse unless explicitly allowed for local experiments.
+if [ -n "$(git -C .. status --porcelain -- . ':(exclude)factory-runs' 2>/dev/null)" ] && [ "${ALLOW_DIRTY:-0}" != "1" ]; then
+  echo "refusing to deploy: working tree has uncommitted changes (set ALLOW_DIRTY=1 to override)" >&2
+  exit 2
+fi
 dc() { docker compose --env-file .env -f compose.yaml "$@"; }
 
 dc build --build-arg "LARKSPUR_REVISION=${rev}"
