@@ -70,7 +70,6 @@ def bootstrap(persona_password: str | None = None) -> dict:
 	for email, first, last, roles in PERSONAS:
 		_ensure_user(email, first, last, roles, persona_password)
 
-	frappe.db.commit()
 	return {
 		"company": frappe.db.exists("Company", COMPANY),
 		"warehouse": warehouse,
@@ -98,7 +97,9 @@ def _ensure_company() -> None:
 
 def _ensure_role(role: str) -> None:
 	if not frappe.db.exists("Role", role):
-		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(
+			ignore_permissions=True
+		)
 
 
 def _ensure_item_group(group: str) -> None:

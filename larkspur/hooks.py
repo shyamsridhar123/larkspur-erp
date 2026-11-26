@@ -52,7 +52,7 @@ required_apps = ["erpnext"]
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {"Sales Order": "public/js/sales_order.js"}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_kanban_js = {"doctype" : "public/js/doctype_kanban.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -96,7 +96,7 @@ required_apps = ["erpnext"]
 # ------------
 
 # before_install = "larkspur.install.before_install"
-# after_install = "larkspur.install.after_install"
+after_install = "larkspur.setup.sales_order.setup_order_source"
 
 # Uninstallation
 # ------------
@@ -166,6 +166,12 @@ required_apps = ["erpnext"]
 # 		"on_trash": "method"
 # 	}
 # }
+
+doc_events = {
+	"Sales Order": {
+		"before_insert": "larkspur.setup.sales_order.set_order_source_on_insert",
+	}
+}
 
 # Scheduled Tasks
 # ---------------
@@ -278,4 +284,3 @@ required_apps = ["erpnext"]
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
-
