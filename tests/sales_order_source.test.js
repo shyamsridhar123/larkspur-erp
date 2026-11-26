@@ -67,7 +67,11 @@ test("desk_requires_a_real_channel_on_create_and_edit", () => {
 			const frm = form(source, isNew);
 			handlers.refresh(frm);
 			assert.equal(frm.required.get("custom_order_source"), true);
-			assert.equal(frm.doc.custom_order_source, source, "opening must not change the source");
+			assert.equal(
+				frm.doc.custom_order_source,
+				source,
+				"opening must not change the source"
+			);
 			if (invalid.includes(source)) {
 				assert.throws(() => handlers.validate(frm), /translated: .*order source/i);
 				assert.match(messages.at(-1), /Phone.*Email.*Field visit.*Walk-in/);

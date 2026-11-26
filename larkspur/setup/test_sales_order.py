@@ -152,7 +152,9 @@ class TestSalesOrderSource(IntegrationTestCase):
 				setup_order_source()
 				execute()
 				self.assertEqual(self.stored_sources(), before)
-				self.assertEqual(frappe.db.count("Custom Field", {"dt": "Sales Order", "fieldname": FIELD}), 1)
+				self.assertEqual(
+					frappe.db.count("Custom Field", {"dt": "Sales Order", "fieldname": FIELD}), 1
+				)
 
 			field = frappe.get_doc("Custom Field", CUSTOM_FIELD)
 			field.reqd = 1

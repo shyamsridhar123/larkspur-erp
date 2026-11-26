@@ -98,7 +98,9 @@ def _ensure_company() -> None:
 
 def _ensure_role(role: str) -> None:
 	if not frappe.db.exists("Role", role):
-		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(
+			ignore_permissions=True
+		)
 
 
 def _ensure_item_group(group: str) -> None:
