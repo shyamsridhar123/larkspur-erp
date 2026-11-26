@@ -1,5 +1,3 @@
-from unittest.mock import patch
-
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
@@ -105,12 +103,18 @@ class TestSalesOrderSource(IntegrationTestCase):
 				self.assertEqual(matches, [expected])
 
 	def test_missing_source_defaults_only_on_insert(self):
-		with patch.object(frappe.local, "request", None, create=True):
+		request = getattr(frappe.local, "request", OMITTED)
+		if request is not OMITTED:
+			del frappe.local.request
+		try:
 			for source in (OMITTED, None, ""):
 				with self.subTest(source=source):
 					self.assertEqual(self.make_order(source).get(FIELD), "Not recorded")
 			for source in (*CHANNELS, "Not recorded"):
 				self.assertEqual(self.make_order(source).get(FIELD), source)
+		finally:
+			if request is not OMITTED:
+				frappe.local.request = request
 		for source in (None, ""):
 			doc = self.make_order()
 			frappe.db.set_value("Sales Order", doc.name, FIELD, source)
