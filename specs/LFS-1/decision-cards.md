@@ -554,8 +554,8 @@ Options:
 - A. Refuse non-finite values, negative quantities/rates, non-positive reference rates and reductions above 100%; allow zero-quantity rows only if all their numeric values are otherwise valid and the order has a positive reference total (recommended). Consequence: expand the kernel's invalid-measurement classification and give explicit Finance remediation; these unusual orders cannot submit.
 - B. Refuse non-finite values but support signed and zero-reference lines with a Finance-supplied formula. Consequence: a person must supply the formula and allowed cases before the finite model and measurement tests can be completed.
 
-Answer:
-Approved by:
+Answer: A. Refuse the submit (and an Update Items change) when a value is not finite, a quantity or rate is negative, a reference rate is zero or negative, or the total reduction is above 100%, with a message to ask Finance. A zero-quantity row is allowed only when its other values are valid and the order's reference total is positive.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D23: What evidence should remain when Update Items lowers the order into a lower approval tier?
 
@@ -571,8 +571,8 @@ Options:
 - B. Clear identity/time and change the stored tier to none when the order reaches 10.00% or less, but otherwise retain the original evidence/tier. Consequence: Finance loses the original approval on low-tier orders and a later increase requires cancellation/amendment under D1.
 - C. Retain identity/time as historical evidence but lower the stored authority to the current tier after each update. Consequence: keep provenance but disallow later increases above that lowered tier; specify low-tier presentation separately before implementation.
 
-Answer:
-Approved by:
+Answer: A. Keep the original approver, approval time and approved tier on every allowed Update Items change, including a change that lowers the discount to 10.00% or less. Approval not required (D9) is decided only at submission.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D24: Which reference prices apply when rechecking a submitted order through Update Items?
 
@@ -594,8 +594,8 @@ Options:
 - B. Reuse trusted submission-time reference rates for unchanged items/UOMs, resolving current rates only for newly added items/UOMs. Consequence: add server-controlled no-copy reference snapshots and revise the schema, trust tests and finite input classifications before implementation.
 - C. Revalue both the previous and proposed order at current prices and compare their required tiers. Consequence: this changes D1's comparison against the approval on record and needs explicit reconciliation before implementation.
 
-Answer:
-Approved by:
+Answer: A. Resolve the current server price-list rates again for all rows on each Update Items change. No stored price snapshot.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D25: Which date and customer-price context defines the current price list for a backdated order?
 
@@ -624,5 +624,5 @@ Options:
 - B. Use normal ERPNext order transaction_date and customer/UOM/quantity precedence against current database entries. Consequence: consistent with ordinary order pricing, but changing an allowed order date can change the reference tier.
 - C. Use site-local evaluation date and general price-list entries only, ignoring negotiated customer entries. Consequence: require approval against the general list even for negotiated customer pricing and explicitly test that exclusion.
 
-Answer:
-Approved by:
+Answer: A. Use price-list entries valid on the server's site-local date at evaluation, with ERPNext's normal customer, UOM and quantity precedence within the order's selling price list. A negotiated customer price in the price list is the reference for that customer, which matches the policy's remedy that Finance changes the price list.
+Approved by: sandbox-operator (simulated Larkspur approver)
