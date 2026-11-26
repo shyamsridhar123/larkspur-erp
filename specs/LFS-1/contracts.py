@@ -1,7 +1,7 @@
-"""LFS-1: approval at submission and the lifecycle decisions approved in D1-D21.
+"""LFS-1: approval at submission and the lifecycle decisions approved in D1-D26.
 
-D22-D25 remain open. In particular, lower-tier updates are allowed, but their
-evidence directive is intentionally not pinned until D23 is answered.
+D26 expands -1 to all D22-invalid measurements without changing the domain.
+D23 preserves original evidence on every allowed lower-tier submitted update.
 """
 
 from ontofactory.pdd.spec import Spec, finite, subsets
@@ -101,7 +101,7 @@ def creator_needs_director(discount_bp, approver_roles, approver_is_creator, ope
 	) or result == ("deny", "needs_director")
 
 
-# R8: A missing price or zero order reference total cannot authorize a priced transition (D6).
+# R8: Missing prices, zero totals and all D22-invalid numeric cases map to -1 (D6, D26).
 @spec.ensures("C9", requirement="R8", text="an unmeasurable order cannot submit or update its items")
 def unmeasurable_is_denied(discount_bp, approver_roles, approver_is_creator, operation, result):
 	return not (
@@ -164,13 +164,13 @@ def no_approval_update(discount_bp, approver_roles, approver_is_creator, operati
 	)
 
 
-# R10: D1 allows movement down a tier, but D23 must settle the evidence directive.
-@spec.ensures("C17", requirement="R10", text="updates to a lower required tier are allowed")
+# R10: Moving down a tier retains the original approver, time and authority (D1, D23).
+@spec.ensures("C17", requirement="R10", text="updates to a lower tier keep the original approval")
 def lower_tier_update_allowed(discount_bp, approver_roles, approver_is_creator, operation, result):
 	return not (
 		(operation == "update_manager" and 0 <= discount_bp <= 1000)
 		or (operation == "update_director" and 0 <= discount_bp <= 2000)
-	) or (isinstance(result, tuple) and len(result) == 2 and result[0] == "allow")
+	) or result == ("allow", "preserve")
 
 
 # R11: Cancellation retains the original approval identity, time and tier (D10).
@@ -191,11 +191,11 @@ def unapproved_deletion(discount_bp, approver_roles, approver_is_creator, operat
 	return operation != "delete_none" or result == ("allow", "preserve")
 
 
-# R8, R9: D3-D6 define the measurement conversion; remaining cases await D22, D24, D25.
+# R8, R9: D3-D6 and D22/D24-D26 define numeric validation and current reference pricing.
 spec.trusted(
 	"T1",
 	guards="ERPNext server price lookup, Sales Order item and discount fields, tax/UOM/currency and basis-point conversion",
-	assumes="the adapter supplies the authoritative per-line non-offsetting combined reduction rounded half-up once to basis points and faithfully classifies missing prices or a zero reference total",
+	assumes="the adapter freshly resolves all reference rows at submit and submitted update using site-local evaluation-date customer/UOM/quantity precedence in the selected selling price list, converts authoritative tax-exclusive per-line non-offsetting reductions half-up once to basis points, and maps missing prices, zero reference totals and every D22-invalid numeric case to -1",
 	test="larkspur\\setup\\test_discount_approval.py::test_discount_measurement_boundary",
 )
 
@@ -223,19 +223,19 @@ spec.trusted(
 	test="larkspur\\setup\\test_discount_approval.py::test_transition_and_error_boundary",
 )
 
-# R3, R4, R7, R10, R11, R12: D2 records only authentic server-controlled submission evidence.
+# R3, R4, R7, R10, R11, R12: D2 records authentic evidence; D23 retains it on lower-tier updates.
 spec.trusted(
 	"T5",
 	guards="Sales Order approval-field database reads and writes, stored tier, revision checks and transaction boundaries",
-	assumes="only an allowed submit transaction records its authenticated actor and time and concurrent edits or client field writes cannot manufacture or replace approval evidence",
+	assumes="only an allowed submit transaction records its authenticated actor, time and required tier, every allowed submitted update preserves that original evidence even below 10.01 percent, and concurrent edits or client field writes cannot manufacture or replace it",
 	test="larkspur\\setup\\test_discount_approval.py::test_approval_evidence_boundary",
 )
 
-# R12, R13: D7 removes effective-date classification; D18 retains authentic server timestamps.
+# R8, R12, R13: D7 removes activation cutoff; D18/D25 require authentic server time/date.
 spec.trusted(
 	"T6",
-	guards="frappe.utils.now_datetime and server-side timestamp storage",
-	assumes="persisted approval timestamps come from server time rather than the client without delaying enforcement to the policy date",
+	guards="frappe.utils.now_datetime, site-local evaluation-date extraction and server-side timestamp storage",
+	assumes="approval timestamps and the price-validity evaluation date come from the server in the site's timezone rather than client or order dates without delaying enforcement to the policy date",
 	test="larkspur\\setup\\test_discount_approval.py::test_time_and_activation_boundary",
 )
 
@@ -247,18 +247,18 @@ spec.trusted(
 	test="larkspur\\setup\\test_discount_approval.py::test_schema_installation_boundary",
 )
 
-# R11, R12: D8 and D9 require actual Accounts User reads, not merely stored columns.
+# R11, R12: D8/D9 require Finance reads; D23 keeps historical approval visible after reductions.
 spec.trusted(
 	"T8",
 	guards="Sales Order field permissions and normal document reads",
-	assumes="existing Accounts User readers see correct approval identity and time or the approved no-approval presentation while unauthorized reads and client evidence writes are denied",
+	assumes="existing Accounts User readers see read-only original submit approval identity and time even after lower-tier updates or the no-approval presentation chosen at submission while unauthorized reads and client evidence writes are denied",
 	test="larkspur\\setup\\test_discount_approval.py::test_finance_visibility_boundary",
 )
 
-# R10, R11, R13: Lifecycle adapters extract persisted facts and apply the kernel's directive.
+# R8, R10, R11, R12, R13: Lifecycle adapters remeasure updates and preserve original evidence.
 spec.trusted(
 	"T9",
 	guards="Sales Order before_validate, before_cancel, on_trash and before_update_after_submit with stored docstatus and approval fields",
-	assumes="supported lifecycle routes faithfully supply the operation and stored approval tier to the imported policy before persistence and clear draft copies while preserving cancellation evidence",
+	assumes="supported lifecycle routes supply the operation, original stored tier and freshly measured submitted-update discount to the imported policy before persistence, clear draft copies and preserve original evidence on cancellation and every allowed submitted update",
 	test="larkspur\\setup\\test_discount_approval.py::test_lifecycle_boundary",
 )
