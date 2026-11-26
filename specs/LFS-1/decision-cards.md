@@ -21,8 +21,8 @@ Options:
 - B. Invalidate on every saved edit. Consequence: simpler revision matching but even harmless edits need reapproval.
 - C. Retain approval while the effective discount stays in the approved tier. Consequence: fewer approvals but materially different orders may reuse one approval.
 
-Answer:
-Approved by:
+Answer: Approval happens at submission (D2), so a draft never carries an approval and draft edits need no invalidation rule. After submission, a change through Update Items is checked again: if the new discount needs a higher tier than the approval on record (or any approval, when the order needed none), the change is refused, and the order must be cancelled and amended; the amendment needs its own approval at submission. The written policy leaves this open; this is the simulated Sales Operations decision for the sandbox.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D2: How does an authorized person approve an order?
 
@@ -43,8 +43,8 @@ Options:
 - B. An eligible non-creator explicitly confirms approval as part of Submit. Consequence: record approval before the submit transition in the same transaction, with no reusable draft approval.
 - C. Use a configured Frappe Workflow. Consequence: agree exact states and transition permissions before adding workflow data and revising the pure contract.
 
-Answer:
-Approved by:
+Answer: B. Submitting is the approval. When the discount needs approval, only an eligible person who did not create the order may submit it, and the server records that person and the server time as the approver in the same transaction as the submit. No separate Approve button and no stored draft approval.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D3: How are fractional basis points rounded to the policy's two decimal places?
 
@@ -69,8 +69,8 @@ Options:
 - B. Decimal half-even once on the final ratio. Consequence: 10.005% becomes 10.00%; some ties need no approval.
 - C. Round upward to the next basis point. Consequence: no positive fraction escapes escalation, but the measurement is systematically conservative.
 
-Answer:
-Approved by:
+Answer: A. Round half-up once, on the final total discount ratio, to whole basis points (two decimal places of a percent). 10.005% becomes 10.01% and needs a Sales Manager.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D4: Which price-list value is authoritative for measuring the reduction?
 
@@ -100,8 +100,8 @@ Options:
 - B. Re-resolve the current price list on every submission. Consequence: policy follows current prices, but a price-list change can invalidate approval without an order edit.
 - C. Use stored item price-list rates after independently validating their provenance. Consequence: less repricing work, but the implementation must demonstrate they cannot be forged.
 
-Answer:
-Approved by:
+Answer: B. Measure against the current price list at submission, which is the moment of approval under D2. Do not trust a price-list rate sent by a client. A line whose item has no price in the order's price list cannot be measured (D6).
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D5: How should taxes and currency affect the combined line and order discount?
 
@@ -131,8 +131,8 @@ Options:
 - B. Compare tax-inclusive before/after order totals. Consequence: taxes and charges affect escalation; document how they enter the price-list denominator.
 - C. Have Finance provide an explicit alternate allocation formula. Consequence: defer amount conversion and its empirical expectations until that formula is approved.
 
-Answer:
-Approved by:
+Answer: A. Compare the tax-exclusive price-list value of the merchandise with the final tax-exclusive merchandise value after line and order discounts, in the order's transaction currency. Taxes and charges do not count. This applies to both Grand Total and Net Total discounts.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D6: What should happen to zero reference values and other amounts outside ordinary positive-price orders?
 
@@ -162,8 +162,8 @@ Options:
 - B. Permit zero-value orders without approval, reject other unmeasurable inputs. Consequence: add an explicit zero-value exception and prove it in the kernel.
 - C. Route unmeasurable orders for separate Finance review. Consequence: define a new role/action/state and expand the spec before implementation.
 
-Answer:
-Approved by:
+Answer: A. If the order's price-list value is zero, or a line has no price-list rate, refuse the submit with a message to ask Finance to price the item. A line sold above its price-list rate counts as no reduction for that line and does not offset discounts on other lines. A free line (rate 0 against a positive price-list rate) counts as a full reduction for that line.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D7: How does the effective date apply to existing and newly submitted orders?
 
@@ -186,8 +186,8 @@ Options:
 - B. Apply only to orders created on or after that date. Consequence: old drafts remain exempt and the kernel needs a trusted creation-date classification.
 - C. Activate on deployment for all drafts. Consequence: the policy owner must approve a rollout exception to the written effective date.
 
-Answer:
-Approved by:
+Answer: C. Enforce from deployment for every submission after it, including old drafts; already submitted orders are unchanged. The simulated policy owner approves this rollout exception to the written 2026-12-01 date so the sandbox can exercise the rule now.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D8: Who in Finance must see the approval and through which surface?
 
@@ -212,8 +212,8 @@ Options:
 - B. Named Finance readers use a dedicated report with approved narrow permissions. Consequence: identify the existing role or authorize a new one and revise the file plan before implementation.
 - C. Both document history and a dedicated report are required. Consequence: larger UI/report scope and additional permission boundaries must be specified.
 
-Answer:
-Approved by:
+Answer: A. Accounts User readers see who approved and when, read-only, on the Sales Order itself. No new role and no new report.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D9: What should Finance see on discounted orders that need no approval?
 
@@ -229,8 +229,8 @@ Options:
 - B. Record a distinct system policy evaluation identity/time, clearly not a human approval. Consequence: add separate evaluation metadata and matching kernel outcome/state.
 - C. Require an explicit optional acknowledgement for every positive discount. Consequence: the owner must reconcile the additional workflow with "no approval needed" before building it.
 
-Answer:
-Approved by:
+Answer: A. Orders at 10.00% or less show Approval not required, with no approver and no approval time.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D10: What approval history survives cancellation, amendment and deletion?
 
@@ -262,8 +262,8 @@ Options:
 - B. Retain cancellation history but allow normal deletion. Consequence: Finance visibility is guaranteed only while the order exists.
 - C. Require independently retained approval records even after order deletion. Consequence: specify a separate audit DocType, retention period and permissions before revising this plan.
 
-Answer:
-Approved by:
+Answer: A. Cancelling keeps the approval fields on the cancelled order. An amendment starts with no approval (the fields are not copied) and needs its own approval at submission. A cancelled order that carries an approval cannot be deleted.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D11: Does an approval expire or cease to count when the approver loses their role or account access?
 
@@ -289,8 +289,8 @@ Options:
 - B. Recheck that the approver is enabled and authorized at submit time. Consequence: role removal can block a previously approved unchanged order.
 - C. Add a fixed expiry as well as a role recheck. Consequence: a person must supply the duration and timezone rules, followed by finite age/state domains in the contract.
 
-Answer:
-Approved by:
+Answer: A. Authority is checked once, at approval, which is the submit under D2. No expiry. A later role change does not undo a past approval.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D12: Must the 35% maximum also prevent saving a draft?
 
@@ -311,8 +311,8 @@ Options:
 - A. Reject approval and submission above 35%, but allow drafts to be corrected (recommended). Consequence: use direct REST submit refusal with a successful draft save as an intentional distinction.
 - B. Reject every draft save above 35% as well. Consequence: apply the same kernel refusal to validation and test creation/update refusal without changing the protected smoke runner.
 
-Answer:
-Approved by:
+Answer: A. Drafts above 35.00% may be saved so they can be corrected. Submission above 35.00% is refused for everyone, with a message that Finance must change the price list instead.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D13: Do you accept that the ERPNext pricing pipeline and discount-to-basis-point adapter supply the policy's authoritative total discount without double counting?
 
@@ -337,8 +337,8 @@ Options:
 - A. Accept (recommended). Consequence: T1 is carried by `larkspur\setup\test_discount_approval.py::test_discount_measurement_boundary` on the real test site after D3-D6 are answered.
 - B. Do not accept. Consequence: investigate an authoritative server calculator and revise the conversion boundary/spec before implementation.
 
-Answer:
-Approved by:
+Answer: A. Accept, with the measurement rules in D3 to D6.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D14: Do you accept that authenticated session identity, stored order ownership and Frappe role lookup supply the true approver roles and creator comparison?
 
@@ -360,8 +360,8 @@ Options:
 - A. Accept (recommended). Consequence: T2 is carried by `larkspur\setup\test_discount_approval.py::test_identity_roles_and_creator_boundary`; map every unrelated role to the abstract other-role value.
 - B. Do not accept. Consequence: obtain and verify authoritative identity/ownership/role APIs before binding the glue.
 
-Answer:
-Approved by:
+Answer: A. Accept.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D15: Do you accept that document permission checks and authenticated framework dispatch deny unauthorized approval and submission calls?
 
@@ -388,8 +388,8 @@ Options:
 - A. Accept (recommended). Consequence: T3 is carried by `larkspur\setup\test_discount_approval.py::test_permission_boundary`; keep framework permission checks distinct from business eligibility.
 - B. Do not accept. Consequence: inspect real dispatcher and permission implementations and revise the guarded entry point before building.
 
-Answer:
-Approved by:
+Answer: A. Accept.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D16: Do you accept that Sales Order document hooks run before the guarded transition and a validation error prevents that transition atomically?
 
@@ -416,8 +416,8 @@ Options:
 - A. Accept (recommended). Consequence: T4 is carried by `larkspur\setup\test_discount_approval.py::test_transition_and_error_boundary`; preserve the existing before_insert hook and scope new hooks to Sales Order.
 - B. Do not accept. Consequence: verify controller/Document ordering and choose a different pre-transition integration point before implementing.
 
-Answer:
-Approved by:
+Answer: A. Accept. The check runs before submit, and before an update after submit for Update Items (D1).
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D17: Do you accept that protected database approval records and transactional revision checks return untampered evidence for the exact order being submitted?
 
@@ -432,8 +432,8 @@ Options:
 - A. Accept (recommended). Consequence: T5 is carried by `larkspur\setup\test_discount_approval.py::test_approval_evidence_boundary`; use real storage and lock/revision facilities, not client trust or an in-memory flag.
 - B. Do not accept. Consequence: specify an independently persisted authorization record and locking strategy before revising the plan.
 
-Answer:
-Approved by:
+Answer: A. Accept, simplified by D2: no draft approval is stored, so there is nothing to replay. The approval fields live on the Sales Order, are written only by the server in the submit transaction, are read-only, and are not copied on amend or duplicate. No separate approval history DocType.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D18: Do you accept that server time and site timezone provide authentic approval timestamps and effective-date classifications?
 
@@ -451,8 +451,8 @@ Options:
 - A. Accept (recommended). Consequence: T6 is carried by `larkspur\setup\test_discount_approval.py::test_time_and_activation_boundary`; pass a plain activation classification to the revised kernel rather than reading a clock there.
 - B. Do not accept. Consequence: select a trusted time source and representation before implementing timestamp or activation glue.
 
-Answer:
-Approved by:
+Answer: A. Accept. Approval time is server time. Activation is on deployment (D7), so no date classification is needed.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D19: Do you accept that custom-field installation and patch migration create the intended read-only approval schema without replacing existing Sales Order customization?
 
@@ -476,8 +476,8 @@ Options:
 - A. Accept (recommended). Consequence: T7 is carried by `larkspur\setup\test_discount_approval.py::test_schema_installation_boundary`; add idempotent setup and a new patch without altering the existing patch.
 - B. Do not accept. Consequence: agree an alternative metadata deployment mechanism and verify it on install and upgrade.
 
-Answer:
-Approved by:
+Answer: A. Accept.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D20: Do you accept that normal Sales Order reads expose persisted approval identity and time to the approved Finance audience without allowing them to forge it?
 
@@ -501,8 +501,8 @@ Options:
 - A. Accept (recommended). Consequence: T8 is carried by `larkspur\setup\test_discount_approval.py::test_finance_visibility_boundary`; add a real UI smoke check as well.
 - B. Do not accept. Consequence: specify and test a different Finance read surface before declaring the requirement covered.
 
-Answer:
-Approved by:
+Answer: A. Accept, with the Accounts User audience in D8.
+Approved by: sandbox-operator (simulated Larkspur approver)
 
 ## D21: Do you accept that lifecycle hooks and stored revision data expose edits, cancellations, amendments and approval-history changes to the pure decision function before persistence?
 
@@ -524,5 +524,5 @@ Options:
 - A. Accept (recommended). Consequence: T9 is carried by `larkspur\setup\test_discount_approval.py::test_lifecycle_boundary`; use the revised kernel's decisions, never independent lifecycle policy in hook code.
 - B. Do not accept. Consequence: inspect supported mutation routes and select a complete lifecycle interception mechanism before implementation.
 
-Answer:
-Approved by:
+Answer: A. Accept, with the lifecycle rules in D1 and D10.
+Approved by: sandbox-operator (simulated Larkspur approver)
