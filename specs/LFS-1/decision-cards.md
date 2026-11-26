@@ -526,3 +526,103 @@ Options:
 
 Answer: A. Accept, with the lifecycle rules in D1 and D10.
 Approved by: sandbox-operator (simulated Larkspur approver)
+
+## D22: How should exceptional numeric inputs not settled by D6 be handled?
+
+Requirement: R8
+Why it matters: D6 settles a missing price, a zero order reference total, free lines and surcharges, but not negative quantities/rates, a zero reference rate on only one line, non-finite numbers or reductions beyond 100%.
+
+Context: Row metadata disallows negative quantities but does not establish server rejection of every exceptional numeric input. D6's examples must not be extended silently. T1's measurement test must cover whichever classification is approved; the current -1 kernel input represents only the already agreed missing-price/zero-total case.
+
+```python
+# .ontofactory\upstream\erpnext\selling\doctype\sales_order_item\sales_order_item.json:213-224
+  {
+   "columns": 1,
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Quantity",
+   "non_negative": 1,
+   "oldfieldname": "qty",
+   "oldfieldtype": "Currency",
+   "print_width": "100px",
+   "reqd": 1,
+   "width": "100px"
+```
+
+Options:
+- A. Refuse non-finite values, negative quantities/rates, non-positive reference rates and reductions above 100%; allow zero-quantity rows only if all their numeric values are otherwise valid and the order has a positive reference total (recommended). Consequence: expand the kernel's invalid-measurement classification and give explicit Finance remediation; these unusual orders cannot submit.
+- B. Refuse non-finite values but support signed and zero-reference lines with a Finance-supplied formula. Consequence: a person must supply the formula and allowed cases before the finite model and measurement tests can be completed.
+
+Answer:
+Approved by:
+
+## D23: What evidence should remain when Update Items lowers the order into a lower approval tier?
+
+Requirement: R11
+Why it matters: D1 allows updates that do not need a higher tier, but D9's blank approver/time at 10.00% or less may conflict with preserving the original submit approval; rewriting the stored tier could also reduce later update authority.
+
+Context: D2 records approval only at submit and D10 retains original evidence on cancellation. No answer defines evidence after a director-approved order falls to the manager tier, or an approved order falls to no-approval. The pure contract allows these transitions but deliberately leaves their evidence directive unconstrained until this card is answered. T5, T8 and T9 must check the chosen behavior.
+
+No existing code.
+
+Options:
+- A. Preserve the original approver, time and approved tier on every allowed submitted update, including reductions to 10.00% or less; D9 applies only at submission (recommended). Consequence: keep authentic historical evidence and original tier authority, and clearly label it as approval at submission.
+- B. Clear identity/time and change the stored tier to none when the order reaches 10.00% or less, but otherwise retain the original evidence/tier. Consequence: Finance loses the original approval on low-tier orders and a later increase requires cancellation/amendment under D1.
+- C. Retain identity/time as historical evidence but lower the stored authority to the current tier after each update. Consequence: keep provenance but disallow later increases above that lowered tier; specify low-tier presentation separately before implementation.
+
+Answer:
+Approved by:
+
+## D24: Which reference prices apply when rechecking a submitted order through Update Items?
+
+Requirement: R8
+Why it matters: D4 chooses current prices at submission, while D1 adds later update checks without specifying whether reference prices are frozen or resolved again.
+
+Context: Update Items recalculates totals and saves the parent, but that does not establish an authoritative policy reference price. A price-list change after submission could make an otherwise unchanged-rate update require a higher tier. T1 and T9 must exercise an actual intervening price change.
+
+```python
+# .ontofactory\upstream\erpnext\controllers\accounts_controller.py:5156-5159
+	parent.flags.ignore_validate_update_after_submit = True
+	parent.set_qty_as_per_stock_uom()
+	parent.calculate_taxes_and_totals()
+	parent.set_total_in_words()
+```
+
+Options:
+- A. Resolve current server price-list rates again for all proposed rows on each Update Items operation (recommended). Consequence: no new snapshot schema, but price-list changes may require cancellation/amendment even when the editor changes only quantity.
+- B. Reuse trusted submission-time reference rates for unchanged items/UOMs, resolving current rates only for newly added items/UOMs. Consequence: add server-controlled no-copy reference snapshots and revise the schema, trust tests and finite input classifications before implementation.
+- C. Revalue both the previous and proposed order at current prices and compare their required tiers. Consequence: this changes D1's comparison against the approval on record and needs explicit reconciliation before implementation.
+
+Answer:
+Approved by:
+
+## D25: Which date and customer-price context defines the current price list for a backdated order?
+
+Requirement: R8
+Why it matters: D4's current server price list excludes client reference rates, but the normal resolver selects prices using a transaction date and customer; two valid price-list entries can produce different approval tiers.
+
+Context: ERPNext's read-side resolver constructs an ItemPriceCtx using transaction_date and customer. Choosing a server lookup alone does not settle whether a backdated order uses a currently valid entry or an entry valid on its order date, or whether negotiated customer-specific entries count as Finance's reference.
+
+```python
+# .ontofactory\upstream\erpnext\stock\get_item_details.py:1599-1609
+	pctx = ItemPriceCtx(
+		{
+			"item_code": item_code,
+			"price_list": ctx.get("price_list"),
+			"customer": ctx.get("customer"),
+			"supplier": ctx.get("supplier"),
+			"uom": ctx.get("uom"),
+			"transaction_date": ctx.get("transaction_date"),
+			"batch_no": ctx.get("batch_no"),
+		}
+	)
+```
+
+Options:
+- A. Use entries valid on the server's site-local evaluation date, with normal ERPNext customer/UOM/quantity precedence in the selected selling price list (recommended). Consequence: a backdated document cannot select an expired reference price; T1 must check date and customer precedence and T6 must check date sourcing.
+- B. Use normal ERPNext order transaction_date and customer/UOM/quantity precedence against current database entries. Consequence: consistent with ordinary order pricing, but changing an allowed order date can change the reference tier.
+- C. Use site-local evaluation date and general price-list entries only, ignoring negotiated customer entries. Consequence: require approval against the general list even for negotiated customer pricing and explicitly test that exclusion.
+
+Answer:
+Approved by:
