@@ -104,8 +104,7 @@ class TestSalesOrderSource(IntegrationTestCase):
 
 	def test_missing_source_defaults_only_on_insert(self):
 		request = getattr(frappe.local, "request", OMITTED)
-		if request is not OMITTED:
-			del frappe.local.request
+		frappe.local.request = None
 		try:
 			for source in (OMITTED, None, ""):
 				with self.subTest(source=source):
@@ -113,7 +112,9 @@ class TestSalesOrderSource(IntegrationTestCase):
 			for source in (*CHANNELS, "Not recorded"):
 				self.assertEqual(self.make_order(source).get(FIELD), source)
 		finally:
-			if request is not OMITTED:
+			if request is OMITTED:
+				del frappe.local.request
+			else:
 				frappe.local.request = request
 		for source in (None, ""):
 			doc = self.make_order()
