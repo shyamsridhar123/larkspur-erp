@@ -31,8 +31,8 @@ class TestSalesOrderSource(IntegrationTestCase):
 					doc.cancel()
 				frappe.delete_doc("Sales Order", name, force=True)
 			if self.schema_changed:
-				# Schema updates can commit fixtures; persist their cleanup before test rollback.
-				frappe.db.commit()
+				# Schema updates can commit fixtures (DDL commits implicitly); persist their cleanup before test rollback.
+				frappe.db.commit()  # nosemgrep
 		finally:
 			super().tearDown()
 
