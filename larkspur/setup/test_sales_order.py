@@ -122,7 +122,7 @@ class TestSalesOrderSource(IntegrationTestCase):
 			doc = self.make_order()
 			frappe.db.set_value("Sales Order", doc.name, FIELD, source)
 			doc.reload()
-			doc.po_no = "LFS-3 unrelated draft edit"
+			doc.po_no = f"LFS-3 unrelated draft edit {doc.name}"
 			doc.save()
 			doc.reload()
 			self.assertEqual(doc.get(FIELD), source)
