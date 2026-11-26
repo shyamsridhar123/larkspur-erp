@@ -650,5 +650,5 @@ Options:
 - A. Arrange a planning revision that expands -1 to include all D22-invalid numeric cases, updates T1 and its tests accordingly, pins C17 to preserve under D23, and incorporates D24-D25's approved pricing context (recommended). Consequence: the existing refusal directive can cover invalid measurements without adding adapter business decisions, and implementation can proceed against a complete plan.
 - B. Arrange a planning revision that adds a separate invalid-numeric input classification and explicit denial contract, while also incorporating D23-D25. Consequence: the finite domain and exhaustive verification size change, but exceptional numeric failures can have a distinct directive.
 
-Answer:
-Approved by:
+Answer: A. Revise the plan: the cannot-measure classification (-1) covers every D22 invalid numeric case, T1 and its tests follow it, C17 keeps the original evidence under D23, and D24 and D25 pricing context go into the plan. No other business rule changes.
+Approved by: sandbox-operator (simulated Larkspur approver)
