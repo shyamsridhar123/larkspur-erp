@@ -56,3 +56,4 @@ jspm_packages/
 .ontofactory/upstream/
 .ontofactory/cache/
 .omc/
+.ontofactory/ontology.json

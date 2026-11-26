@@ -1,0 +1,41 @@
+# ontofactory configuration for the Larkspur Field Supply Co. sandbox (fictitious firm).
+# Read by `ontofactory <command> --repo <this repo>`; paths are relative to the repo root.
+
+[project]
+app_package = "larkspur"
+github = "shyamsridhar123/larkspur-erp"
+default_branch = "main"
+# Agents may not change the sandbox infrastructure or the smoke harness; a person does.
+protected_paths = ["sandbox/", "tests/smoke/run.py", "tests/smoke/observe.py"]
+
+[ontology]
+# DocType metadata: the app, plus ERPNext and Frappe core extracted from frappe/erpnext:v16.61.0
+doctype_sources = ["larkspur", ".ontofactory/upstream/erpnext", ".ontofactory/upstream/frappe-core"]
+modules = ["Selling", "Stock", "Setup", "Accounts", "Core", "Larkspur"]
+code_paths = ["larkspur"]
+graph_paths = ["larkspur"]
+
+[engine]
+# The Claude CLI on this machine is not signed in; GitHub Copilot CLI is.
+command = "copilot"
+max_turns = 60
+
+[tests]
+# Frappe tests run inside the sandbox on a throwaway site (test.localhost), never the live site.
+command = "bash sandbox/test-app.sh"
+trusted_command = "bash sandbox/test-app.sh --module {module} --test {name}"
+
+[deploy]
+command = "bash sandbox/deploy.sh"
+
+[smoke]
+command = "python tests/smoke/run.py"
+
+[approval]
+# Approvals in this sandbox are simulated and every artifact says so.
+approver = "sandbox-operator (simulated Larkspur approver)"
+card_approvers = ["sandbox-operator"]
+
+[tools]
+graphify = "../ontofactory/.tools/graphify/Scripts/graphify.exe"
+crosshair = "../ontofactory/.tools/verify/Scripts/crosshair.exe"

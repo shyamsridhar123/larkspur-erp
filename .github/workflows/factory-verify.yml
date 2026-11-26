@@ -1,0 +1,38 @@
+name: Factory verify
+
+# Re-checks every approved PDD spec in specs/ on each pull request: verification over the
+# declared domains, the mutation check per ensures clause, and the trusted-boundary list.
+# ontofactory is vendored as a pinned wheel because this CI cannot read the private
+# ontofactory repository without an extra token.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prove:
+    name: PDD receipts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install ontofactory (vendored, pinned)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install hypothesis .ontofactory/vendor/ontofactory-*.whl
+          ontofactory --version
+
+      - name: Prove every spec
+        run: ontofactory prove --ci --repo .
