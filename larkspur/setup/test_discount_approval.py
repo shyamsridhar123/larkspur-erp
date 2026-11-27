@@ -8,6 +8,7 @@ import json
 import multiprocessing
 import os
 import secrets
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -151,6 +152,20 @@ class TestDiscountApproval(IntegrationTestCase):
 		self.addCleanup(self.delete_user, user.name)
 		self.tokens[user.name] = f"token {key}:{secret}"
 		return user.name
+
+	def remove_roles(self, user, *roles):
+		# After it responds, the test server writes the caller's session fields to its User row
+		# (Frappe's after_response session.update). A role change right after a request can meet that
+		# write and fail with MariaDB 1020 "Record has changed since last read", so retry it.
+		for _attempt in range(10):
+			try:
+				with self.actor("Administrator"):
+					frappe.get_doc("User", user).remove_roles(*roles)
+				return
+			except frappe.QueryDeadlockError:
+				frappe.db.rollback()
+				time.sleep(0.5)
+		self.fail(f"could not remove {roles} from {user}")
 
 	@staticmethod
 	def delete_user(name):
@@ -684,9 +699,7 @@ class TestDiscountApproval(IntegrationTestCase):
 		self.price.price_list_rate = 10000
 		self.price.save()
 		self.update(doc, self.manager, 8500, qty=3)
-		with self.actor("Administrator"):
-			user = frappe.get_doc("User", self.manager)
-			user.remove_roles("Sales Manager")
+		self.remove_roles(self.manager, "Sales Manager")
 		self.update(doc, self.rep, 8500, qty=3)
 		self.assertEqual(self.evidence(doc), evidence)
 		with self.actor(self.rep):
