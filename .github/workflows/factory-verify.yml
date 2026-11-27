@@ -1,7 +1,8 @@
 name: Factory verify
 
 # Re-checks every approved PDD spec in specs/ on each pull request: verification over the
-# declared domains, the mutation check per ensures clause, and the trusted-boundary list.
+# declared domains, the mutation check per ensures clause, and a check that each trusted-boundary
+# test exists. Those tests need a Frappe site, so the Server job in ci.yml runs them.
 # ontofactory is vendored as a pinned wheel because this CI cannot read the private
 # ontofactory repository without an extra token.
 
@@ -35,4 +36,4 @@ jobs:
           ontofactory --version
 
       - name: Prove every spec
-        run: ontofactory prove --ci --repo .
+        run: ontofactory prove --ci --no-trusted-run --repo .
