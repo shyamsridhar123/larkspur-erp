@@ -1,0 +1,163 @@
+{
+  "spec_hash": "20db0cd9bec1d4d4880c2f2a0fd5ea6aa203dabf4a801c5aabb7ef0613a67392",
+  "clauses": [
+    {
+      "clause": "C1",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C2",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C3",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C4",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C5",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C6",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C7",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C8",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C9",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C10",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C11",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C12",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C13",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C14",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C15",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C16",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C17",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C18",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C19",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    },
+    {
+      "clause": "C20",
+      "status": "proved",
+      "method": "exhaustive",
+      "inputs_checked": 1280256
+    }
+  ],
+  "trusted": [
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_discount_measurement_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_identity_roles_and_creator_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_permission_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_transition_and_error_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_approval_evidence_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_time_and_activation_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_schema_installation_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_finance_visibility_boundary",
+      "status": "passed"
+    },
+    {
+      "test": "larkspur\\setup\\test_discount_approval.py::test_lifecycle_boundary",
+      "status": "passed"
+    }
+  ]
+}
