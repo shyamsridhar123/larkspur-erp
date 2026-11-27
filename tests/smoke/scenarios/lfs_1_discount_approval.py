@@ -511,9 +511,7 @@ class Desk:
 		mask = secrets.token_bytes(4)
 		length = len(payload)
 		header = (
-			bytes([0x81, 0x80 | length])
-			if length < 126
-			else bytes([0x81, 0xFE]) + struct.pack("!H", length)
+			bytes([0x81, 0x80 | length]) if length < 126 else bytes([0x81, 0xFE]) + struct.pack("!H", length)
 		)
 		self.sock.sendall(header + mask + bytes(v ^ mask[i % 4] for i, v in enumerate(payload)))
 		while True:

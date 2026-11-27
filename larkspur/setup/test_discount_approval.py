@@ -87,30 +87,42 @@ class TestDiscountApproval(IntegrationTestCase):
 		self.finance = self.user("finance", ["Accounts User"])
 		self.outsider = self.user("outsider", [])
 		self.role_only = self.user("role-only", ["Sales Director"])
-		self.price_list = frappe.get_doc(
-			{"doctype": "Price List", "price_list_name": self.tag, "selling": 1, "currency": "USD"}
-		).insert().name
-		self.item = frappe.get_doc(
-			{
-				"doctype": "Item",
-				"item_code": self.tag,
-				"item_name": self.tag,
-				"item_group": "All Item Groups",
-				"stock_uom": "Nos",
-				"is_stock_item": 0,
-				"is_sales_item": 1,
-			}
-		).insert().name
+		self.price_list = (
+			frappe.get_doc(
+				{"doctype": "Price List", "price_list_name": self.tag, "selling": 1, "currency": "USD"}
+			)
+			.insert()
+			.name
+		)
+		self.item = (
+			frappe.get_doc(
+				{
+					"doctype": "Item",
+					"item_code": self.tag,
+					"item_name": self.tag,
+					"item_group": "All Item Groups",
+					"stock_uom": "Nos",
+					"is_stock_item": 0,
+					"is_sales_item": 1,
+				}
+			)
+			.insert()
+			.name
+		)
 		self.price = self.add_price(10000)
-		self.customer = frappe.get_doc(
-			{
-				"doctype": "Customer",
-				"customer_name": self.tag,
-				"customer_type": "Company",
-				"customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}, "name"),
-				"territory": frappe.db.get_value("Territory", {"is_group": 0}, "name"),
-			}
-		).insert().name
+		self.customer = (
+			frappe.get_doc(
+				{
+					"doctype": "Customer",
+					"customer_name": self.tag,
+					"customer_type": "Company",
+					"customer_group": frappe.db.get_value("Customer Group", {"is_group": 0}, "name"),
+					"territory": frappe.db.get_value("Territory", {"is_group": 0}, "name"),
+				}
+			)
+			.insert()
+			.name
+		)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -291,9 +303,7 @@ class TestDiscountApproval(IntegrationTestCase):
 				bad.items[0].set(field, value)
 				self.assertEqual(measure_discount(bad), -1)
 				before = frappe.get_doc("Sales Order", bad.name).as_dict()
-				status, body = self.http(
-					self.rep, "/api/method/frappe.client.submit", {"doc": bad.as_dict()}
-				)
+				status, body = self.http(self.rep, "/api/method/frappe.client.submit", {"doc": bad.as_dict()})
 				self.assertGreaterEqual(status, 400, body)
 				self.assertTrue(body.get("exc_type"), body)
 				bad.reload()
@@ -344,17 +354,21 @@ class TestDiscountApproval(IntegrationTestCase):
 		self.assertEqual(measure_discount(mixed), -1)
 		self.submit(mixed, self.rep, allowed=False)
 		# Inclusive taxes use the same ERPNext tax-exclusive normalization on both copies.
-		account = frappe.get_doc(
-			{
-				"doctype": "Account",
-				"account_name": self.tag + " tax",
-				"company": firm.COMPANY,
-				"parent_account": frappe.db.get_value(
-					"Account", {"company": firm.COMPANY, "root_type": "Liability", "is_group": 1}, "name"
-				),
-				"account_type": "Tax",
-			}
-		).insert().name
+		account = (
+			frappe.get_doc(
+				{
+					"doctype": "Account",
+					"account_name": self.tag + " tax",
+					"company": firm.COMPANY,
+					"parent_account": frappe.db.get_value(
+						"Account", {"company": firm.COMPANY, "root_type": "Liability", "is_group": 1}, "name"
+					),
+					"account_type": "Tax",
+				}
+			)
+			.insert()
+			.name
+		)
 		for inclusive in (0, 1):
 			taxed = self.order(
 				10,
@@ -554,8 +568,11 @@ class TestDiscountApproval(IntegrationTestCase):
 				self.request, self.manager, "/api/method/frappe.client.submit", {"doc": payload}
 			)
 			edit = pool.submit(
-				self.request, self.rep, f"/api/resource/Sales%20Order/{racing.name}",
-				{"items": [{**payload["items"][0], "rate": 7500}]}, "PUT",
+				self.request,
+				self.rep,
+				f"/api/resource/Sales%20Order/{racing.name}",
+				{"items": [{**payload["items"][0], "rate": 7500}]},
+				"PUT",
 			)
 			submit_result, edit_result = submit.result(), edit.result()
 		frappe.db.rollback()
