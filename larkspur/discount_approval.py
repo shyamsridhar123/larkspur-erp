@@ -1,12 +1,11 @@
 """Trusted Sales Order boundary for the framework-independent discount policy."""
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 import frappe
 from erpnext.controllers.taxes_and_totals import calculate_taxes_and_totals
 from erpnext.setup.utils import get_exchange_rate
 from erpnext.stock.get_item_details import (
-	get_conversion_factor,
 	get_item_price,
 	get_party_price_in_stock_uom,
 	get_price_list_rate_for,
@@ -27,8 +26,10 @@ FIELDS = (
 
 
 def _number(value):
-	# Malformed strings and unexpected conversion failures deliberately surface.
-	return Decimal(str(value))
+	try:
+		return Decimal(str(value))
+	except InvalidOperation:
+		frappe.throw(_("Invalid numeric value. Ask Finance to correct the order."))
 
 
 def _valid(value, positive=False):
@@ -71,7 +72,7 @@ def reference_rate(doc, row, evaluation_date):
 		uom=row.uom,
 		stock_uom=item.stock_uom,
 		qty=row.qty,
-		conversion_factor=get_conversion_factor(item.name, row.uom)["conversion_factor"],
+		conversion_factor=row.conversion_factor,
 		transaction_date=evaluation_date,
 		batch_no=row.get("batch_no"),
 		price_list_uom_dependant=price_list.price_not_uom_dependent,
@@ -190,6 +191,55 @@ def _update_operation(stored):
 	return "update_" + (tier or "none")
 
 
+def _pricing_changed(doc):
+	# Update Items writes children before reloading/saving the parent, so its
+	# persisted rows already contain the proposed values at this hook.
+	if doc.flags.ignore_validate_update_after_submit:
+		return True
+	previous = doc.get_doc_before_save() or frappe.get_doc("Sales Order", doc.name)
+	parent_fields = (
+		"company",
+		"customer",
+		"selling_price_list",
+		"currency",
+		"conversion_rate",
+		"apply_discount_on",
+		"additional_discount_percentage",
+		"discount_amount",
+	)
+	if any(doc.get(field) != previous.get(field) for field in parent_fields):
+		return True
+	child_fields = {
+		"items": (
+			"name",
+			"item_code",
+			"qty",
+			"rate",
+			"uom",
+			"conversion_factor",
+			"batch_no",
+			"mapped_additional_discount_amount",
+		),
+		"taxes": (
+			"name",
+			"charge_type",
+			"account_head",
+			"row_id",
+			"rate",
+			"tax_amount",
+			"included_in_print_rate",
+			"add_deduct_tax",
+			"category",
+		),
+	}
+	for table, fields in child_fields.items():
+		current_rows = [tuple(row.get(field) for field in fields) for row in doc.get(table) or ()]
+		previous_rows = [tuple(row.get(field) for field in fields) for row in previous.get(table) or ()]
+		if current_rows != previous_rows:
+			return True
+	return False
+
+
 def check_discount_transition(doc, method=None):
 	stored = _stored(doc)
 	if method == "before_validate":
@@ -211,7 +261,7 @@ def check_discount_transition(doc, method=None):
 		raise ValueError(f"Unknown discount hook: {method}")
 
 	timestamp = now_datetime()
-	priced = operation == "submit" or operation.startswith("update_")
+	priced = operation == "submit" or (operation.startswith("update_") and _pricing_changed(doc))
 	discount_bp = measure_discount(doc, timestamp.date()) if priced else 0
 	roles = frappe.get_roles(frappe.session.user) if priced else ()
 	normalized = tuple(
