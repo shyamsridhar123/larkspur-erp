@@ -19,6 +19,7 @@ from wsgiref.simple_server import WSGIServer, make_server
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_datetime, now_datetime, today
+from frappe.utils.response import json_handler
 
 from larkspur.discount_approval import FIELDS, measure_discount, reference_rate
 from larkspur.setup import firm
@@ -211,7 +212,7 @@ class TestDiscountApproval(IntegrationTestCase):
 			headers["Authorization"] = self.tokens[user]
 		request = urllib.request.Request(
 			f"http://127.0.0.1:{self.port}{path}",
-			data=json.dumps(data).encode() if data is not None else None,
+			data=json.dumps(data, default=json_handler).encode() if data is not None else None,
 			headers=headers,
 			method=method,
 		)
@@ -498,7 +499,7 @@ class TestDiscountApproval(IntegrationTestCase):
 		status, body = self.http(
 			self.director,
 			"/api/method/frappe.desk.form.save.savedocs",
-			{"doc": json.dumps(draft.as_dict()), "action": "Submit"},
+			{"doc": json.dumps(draft.as_dict(), default=json_handler), "action": "Submit"},
 		)
 		self.assertEqual(status, 417, body)
 		self.assertEqual(frappe.db.get_value("Sales Order", draft.name, "docstatus"), 0)
@@ -619,10 +620,12 @@ class TestDiscountApproval(IntegrationTestCase):
 			original = self.evidence(doc)
 			if pct > 10:
 				self.update(doc, self.manager, 9500)
-			status, body = self.http(self.finance, f"/api/resource/Sales%20Order/{doc.name}", method="GET")
+			# The resource serializer omits null fields; client.get returns the full field dictionary.
+			read_path = f"/api/method/frappe.client.get?doctype=Sales%20Order&name={doc.name}"
+			status, body = self.http(self.finance, read_path, method="GET")
 			self.assertEqual(status, 200, body)
-			self.assertEqual(body["data"][FIELDS[1]], original[1])
-			self.assertEqual(body["data"][FIELDS[0]], original[0])
+			self.assertEqual(body["message"][FIELDS[1]], original[1])
+			self.assertEqual(body["message"][FIELDS[0]], original[0])
 			status, body = self.http(
 				self.finance, f"/api/resource/Sales%20Order/{doc.name}", {FIELDS[1]: self.rep}, "PUT"
 			)
@@ -630,9 +633,9 @@ class TestDiscountApproval(IntegrationTestCase):
 			self.assertEqual(self.evidence(doc), original)
 			with self.actor(self.manager):
 				doc.cancel()
-			status, body = self.http(self.finance, f"/api/resource/Sales%20Order/{doc.name}", method="GET")
+			status, body = self.http(self.finance, read_path, method="GET")
 			self.assertEqual(status, 200, body)
-			self.assertEqual(body["data"][FIELDS[1]], original[1])
+			self.assertEqual(body["message"][FIELDS[1]], original[1])
 
 	def test_lifecycle_boundary(self):
 		doc = self.submit(self.order(15), self.manager)
