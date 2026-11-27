@@ -20,7 +20,7 @@ Approvals in this sandbox are simulated: sandbox-operator (simulated Larkspur ap
 
 Spec landscape: 0 proved, 0 checked, 13 trusted, 0 uncovered, 0 refuted.
 Clauses and trusted entries: 20 proved, 0 checked, 9 trusted, 0 uncovered.
-Verification: exhaustive, 1280256 inputs checked, 0 skipped by requires(), domain discount_bp in range(-1, 10001), approver_roles in 8 values, approver_is_creator in 2 values, operation in 8 values, 20.96 s.
+Verification: exhaustive, 1280256 inputs checked, 0 skipped by requires(), domain discount_bp in range(-1, 10001), approver_roles in 8 values, approver_is_creator in 2 values, operation in 8 values, 18.60 s.
 
 ### Trusted boundaries
 
