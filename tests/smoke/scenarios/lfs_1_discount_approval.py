@@ -96,15 +96,18 @@ class Fixture:
 				assert status in (200, 202), (status, body)
 			else:
 				retained = True
-		if not retained:
-			for doctype, name in reversed(self.created):
-				status, body = self.ctx.admin.call("GET", f"/api/resource/{doctype}/{name}")
-				if status == 404:
-					continue
-				assert status == 200, (status, body)
-				status, body = self.ctx.admin.call("DELETE", f"/api/resource/{doctype}/{name}")
-				assert status in (200, 202), (status, body)
-		# Identities and master data referenced by retained approvals remain labelled evidence.
+		for doctype, name in reversed(self.created):
+			# Identities and master data referenced by retained approvals remain labelled evidence.
+			# Item Prices always go: orders keep their own rates, and a leftover price becomes the first
+			# selling price that other scenarios and the goal gate build their orders from.
+			if retained and doctype != "Item Price":
+				continue
+			status, body = self.ctx.admin.call("GET", f"/api/resource/{doctype}/{name}")
+			if status == 404:
+				continue
+			assert status == 200, (status, body)
+			status, body = self.ctx.admin.call("DELETE", f"/api/resource/{doctype}/{name}")
+			assert status in (200, 202), (status, body)
 
 	def new_user(self, label, roles):
 		# One standing user per label, reused across runs. Retained approvals keep their identities
