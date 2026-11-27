@@ -13,6 +13,7 @@ def setup_order_source():
 					"options": "\nPhone\nEmail\nField visit\nWalk-in\nNot recorded",
 					"reqd": 0,
 					"default": None,
+					"no_copy": 1,
 					"in_list_view": 1,
 					"in_standard_filter": 1,
 				}
