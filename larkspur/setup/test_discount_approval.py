@@ -376,6 +376,7 @@ class TestDiscountApproval(IntegrationTestCase):
 					{
 						"charge_type": "On Net Total",
 						"account_head": account,
+						"description": account,
 						"rate": 10,
 						"included_in_print_rate": inclusive,
 					}
