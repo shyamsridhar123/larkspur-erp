@@ -906,6 +906,13 @@ class TestDiscountApproval(IntegrationTestCase):
 		item.save()
 		doc = self.order(0)
 		doc.items[0].uom = uom
+		for field in ("qty", "rate", "conversion_factor"):
+			with self.subTest(field=field):
+				row = doc.items[0]
+				original = row.get(field)
+				row.set(field, "1e999999")
+				self.assertEqual(measure_discount(doc), -1)
+				row.set(field, original)
 		doc.items[0].qty = 0
 		doc.items[0].conversion_factor = "1e999999"
 		self.assertEqual(measure_discount(doc), -1)

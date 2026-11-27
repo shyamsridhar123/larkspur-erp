@@ -1,14 +1,15 @@
 """Trusted Sales Order boundary for the framework-independent discount policy."""
 
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from math import isfinite
 
 import frappe
 from erpnext.controllers.taxes_and_totals import calculate_taxes_and_totals
 from erpnext.setup.utils import get_exchange_rate
 from erpnext.stock.get_item_details import (
+	get_conversion_factor,
 	get_item_price,
 	get_party_price_in_stock_uom,
-	get_price_list_rate_for,
 	get_prices_fitting_packing_unit,
 	is_party_price,
 )
@@ -32,31 +33,39 @@ def _number(value):
 		frappe.throw(_("Invalid numeric value. Ask Finance to correct the order."))
 
 
+def _finite(number):
+	# ERPNext's pricing helpers and calculator use binary floats.
+	return number.is_finite() and isfinite(float(number))
+
+
 def _valid(value, positive=False):
 	if value is None:
 		return False
 	number = _number(value)
-	return number.is_finite() and (number > 0 if positive else number >= 0)
+	return _finite(number) and (number > 0 if positive else number >= 0)
 
 
 def _read_rate(ctx, item_code):
-	if ctx.qty:
-		return get_price_list_rate_for(ctx, item_code)
-	# The high-level read helper skips selection for falsy qty. Its read-side
-	# primitives still select unpacked prices correctly for a valid zero row.
+	# Keep the selected UOM so a row-UOM price can be normalized to the stock
+	# actually delivered, rather than assuming the Item master's factor.
 	pctx = frappe._dict(ctx, item_code=item_code)
 	prices = get_item_price(pctx, item_code, limit=None)
-	selected = get_prices_fitting_packing_unit(prices, 0)
-	if not is_party_price(selected):
+	selected = get_prices_fitting_packing_unit(prices, ctx.qty)
+	if (prices or not ctx.qty) and not is_party_price(selected):
 		selected = get_party_price_in_stock_uom(ctx, pctx, item_code) or selected
-	if not selected and ctx.uom != ctx.stock_uom:
-		selected = get_prices_fitting_packing_unit(
-			get_item_price(frappe._dict(pctx, uom=ctx.stock_uom), item_code, limit=None), 0
-		)
+	if not selected and (not prices or not ctx.qty) and ctx.uom != ctx.stock_uom:
+		selected = get_item_price(frappe._dict(pctx, uom=ctx.stock_uom), item_code, limit=None)
+		if not ctx.qty:
+			selected = get_prices_fitting_packing_unit(selected, 0)
 	if not selected:
 		return None
 	price = selected[0]
-	if price.uom == ctx.uom or ctx.price_list_uom_dependant:
+	if price.uom == ctx.uom:
+		factor = get_conversion_factor(item_code, ctx.uom)["conversion_factor"]
+		if not _valid(factor, positive=True):
+			return None
+		return _number(price.price_list_rate) * _number(ctx.conversion_factor) / _number(factor)
+	if ctx.price_list_uom_dependant:
 		return price.price_list_rate
 	return _number(price.price_list_rate) * _number(ctx.conversion_factor)
 
@@ -89,7 +98,8 @@ def reference_rate(doc, row, evaluation_date):
 	)
 	if not _valid(exchange, positive=True):
 		frappe.throw(_("Cannot resolve the price-list currency conversion. Ask Finance to correct it."))
-	return _number(rate) * _number(exchange)
+	converted = _number(rate) * _number(exchange)
+	return converted if _valid(converted, positive=True) else None
 
 
 def _calculated_copy(doc, rates, reference=False):
@@ -118,7 +128,7 @@ def measure_discount(doc, evaluation_date=None):
 	"""Return whole basis points, or the approved cannot-measure classification."""
 	evaluation_date = evaluation_date or now_datetime().date()
 	for field in ("additional_discount_percentage", "discount_amount"):
-		if not _number(doc.get(field) or 0).is_finite():
+		if not _finite(_number(doc.get(field) or 0)):
 			return -1
 	for row in doc.items:
 		for field in ("qty", "rate"):
@@ -133,12 +143,12 @@ def measure_discount(doc, evaluation_date=None):
 			"amount",
 			"mapped_additional_discount_amount",
 		):
-			if row.get(field) is not None and not _number(row.get(field)).is_finite():
+			if row.get(field) is not None and not _finite(_number(row.get(field))):
 				return -1
 	for tax in doc.get("taxes") or ():
 		for field in ("rate", "tax_amount"):
 			value = _number(tax.get(field) or 0)
-			if not value.is_finite():
+			if not _finite(value):
 				return -1
 	rates = [reference_rate(doc, row, evaluation_date) for row in doc.items]
 	if any(rate is None for rate in rates):
