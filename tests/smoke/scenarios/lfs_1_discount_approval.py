@@ -107,19 +107,25 @@ class Fixture:
 		# Identities and master data referenced by retained approvals remain labelled evidence.
 
 	def new_user(self, label, roles):
+		# One standing user per label, reused across runs. Retained approvals keep their identities
+		# (D10), so per-run users were never deleted, and a new set each run tripped Frappe's limit of
+		# 60 new users per hour on the live site. Each run resets the password and the roles.
 		password = secrets.token_urlsafe(24)
-		email = f"{self.tag}-{label}@example.invalid".lower()
-		self.create(
-			"User",
-			{
-				"email": email,
-				"first_name": label,
-				"user_type": "System User",
-				"send_welcome_email": 0,
-				"roles": [{"role": role} for role in roles],
-				"new_password": password,
-			},
-		)
+		email = f"lfs1-smoke-{label}@example.invalid".lower()
+		values = {
+			"first_name": label,
+			"user_type": "System User",
+			"send_welcome_email": 0,
+			"enabled": 1,
+			"roles": [{"role": role} for role in roles],
+			"new_password": password,
+		}
+		status, _ = self.ctx.admin.call("GET", f"/api/resource/User/{email}")
+		if status == 200:
+			status, body = self.ctx.admin.call("PUT", f"/api/resource/User/{email}", values)
+		else:
+			status, body = self.ctx.admin.call("POST", "/api/resource/User", {"email": email, **values})
+		assert status == 200, ("User", status, body)
 		return type(self.ctx.admin)(self.ctx.base).login(email, password)
 
 	def get(self, name, session=None):
@@ -135,7 +141,7 @@ class Fixture:
 			"transaction_date": self.site_date.isoformat(),
 			"delivery_date": delivery,
 			"currency": "USD",
-			"po_no": self.tag,
+			"po_no": f"{self.tag}-{len(self.orders) + 1}",
 			"ignore_pricing_rule": 1,
 			"apply_discount_on": "Net Total",
 			"items": [
@@ -344,7 +350,7 @@ def scenario_combined_measurement(ctx):
 		f.submit(f.order(transaction_date=backdate), f.director, False, "Finance")
 		f.set_price(current, price_list_rate=10000)
 		f.submit(f.order(transaction_date=backdate), f.rep)
-		f.create(
+		negotiated_price = f.create(
 			"Item Price",
 			{
 				"item_code": f.item,
@@ -380,6 +386,10 @@ def scenario_combined_measurement(ctx):
 		f.submit(negotiated, f.rep, False)
 		f.submit(negotiated, f.manager)
 		f.submit(f.order(items=[{**box, "rate": 16000}]), f.rep)
+		# Retire the unpacked customer price first. ERPNext takes the first fitting price in
+		# valid_from order, and two customer prices valid from the same day tie.
+		status, body = ctx.admin.call("DELETE", f"/api/resource/Item Price/{negotiated_price['name']}")
+		assert status in (200, 202), (status, body)
 		f.create(
 			"Item Price",
 			{
@@ -424,7 +434,7 @@ class Desk:
 		self.counter = 0
 		self.process = None
 		self.sock = None
-		self.temp = tempfile.TemporaryDirectory(prefix="lfs1-desk-")
+		self.temp = tempfile.TemporaryDirectory(prefix="lfs1-desk-", ignore_cleanup_errors=True)
 
 	def __enter__(self):
 		candidates = [
@@ -474,7 +484,9 @@ class Desk:
 			header = b""
 			while not header.endswith(b"\r\n\r\n"):
 				header += self.read(1)
-			assert b"101 Switching Protocols" in header, header
+			# RFC 6455 fixes the status code, not the reason phrase; Chrome's DevTools server
+			# answers "101 WebSocket Protocol Handshake".
+			assert header.split(b" ", 2)[1:2] == [b"101"], header
 			self.command("Network.enable")
 			cookies = [
 				{"name": cookie.name, "value": cookie.value, "url": self.ctx.base, "path": cookie.path}
@@ -544,7 +556,12 @@ class Desk:
 			value = result["result"].get("value")
 			if value:
 				assert value["values"] == [order.get(f) or None for f in FIELDS], value
-				assert all(value["readonly"]) and all(value["visible"]), value
+				assert all(value["readonly"]), value
+				# The status always shows. Frappe hides empty read-only fields, so an order that needed
+				# no approval shows no approver or time (D9); any field that has a value must show.
+				assert value["visible"][0], value
+				shown = zip(value["values"][:3], value["visible"], strict=True)
+				assert all(seen or not v for v, seen in shown), value
 				assert all("submission" in label.lower() for label in value["labels"]), value
 				return
 			time.sleep(0.25)
@@ -565,6 +582,12 @@ def scenario_evidence_and_finance(ctx):
 		control = f.submit(f.order(10), f.rep)
 		approved = f.submit(order, f.manager)
 		evidence = [approved.get(field) for field in FIELDS]
+		# Before the desk opens: Desk shares this session's cookies with the browser, and the desk then
+		# adds a CSRF token to the session, so a later write would fail CSRF before permissions.
+		status, body = f.finance.call(
+			"PUT", f"/api/resource/Sales Order/{order['name']}", {FIELDS[1]: f.rep.user}
+		)
+		assert status == 403, (status, body)
 		with Desk(ctx, f.finance) as desk:
 			for doc in (control, approved):
 				finance = f.get(doc["name"], f.finance)
@@ -574,10 +597,6 @@ def scenario_evidence_and_finance(ctx):
 				updated = f.update(approved, f.manager, rate)
 				assert [updated.get(field) for field in FIELDS] == evidence
 				desk.evidence(f.get(updated["name"], f.finance))
-		status, body = f.finance.call(
-			"PUT", f"/api/resource/Sales Order/{order['name']}", {FIELDS[1]: f.rep.user}
-		)
-		assert status == 403, (status, body)
 		status, body = f.manager.call(
 			"PUT",
 			f"/api/resource/Sales Order/{order['name']}",
