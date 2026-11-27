@@ -96,7 +96,10 @@ doctype_js = {"Sales Order": "public/js/sales_order.js"}
 # ------------
 
 # before_install = "larkspur.install.before_install"
-after_install = "larkspur.setup.sales_order.setup_order_source"
+after_install = [
+	"larkspur.setup.sales_order.setup_order_source",
+	"larkspur.setup.discount_approval.setup_discount_approval",
+]
 
 # Uninstallation
 # ------------
@@ -170,6 +173,11 @@ after_install = "larkspur.setup.sales_order.setup_order_source"
 doc_events = {
 	"Sales Order": {
 		"before_insert": "larkspur.setup.sales_order.set_order_source_on_insert",
+		"before_validate": "larkspur.discount_approval.check_discount_transition",
+		"before_submit": "larkspur.discount_approval.check_discount_transition",
+		"before_update_after_submit": "larkspur.discount_approval.check_discount_transition",
+		"before_cancel": "larkspur.discount_approval.check_discount_transition",
+		"on_trash": "larkspur.discount_approval.check_discount_transition",
 	}
 }
 
