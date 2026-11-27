@@ -132,8 +132,18 @@ class TestDiscountApproval(IntegrationTestCase):
 				"api_secret": secret,
 			}
 		).insert()
+		self.addCleanup(self.delete_user, user.name)
 		self.tokens[user.name] = f"token {key}:{secret}"
 		return user.name
+
+	@staticmethod
+	def delete_user(name):
+		# http() commits fixtures for the server process, so users outlive the test unless removed
+		# here. Leaked users trip Frappe's limit of 60 new users per hour on the next runs.
+		frappe.set_user("Administrator")
+		if frappe.db.exists("User", name):
+			frappe.delete_doc("User", name, force=True, ignore_permissions=True)
+			frappe.db.commit()  # nosemgrep
 
 	@contextmanager
 	def actor(self, user):
