@@ -711,3 +711,175 @@ class TestDiscountApproval(IntegrationTestCase):
 			control.cancel()
 			frappe.delete_doc("Sales Order", control.name)
 		self.assertFalse(frappe.db.exists("Sales Order", control.name))
+
+	# Review of PR #5 (2026-11-26). Each test below encodes a finding that three independent
+	# reviewers could not refute, or closes a gap they found. They back the receipt's trusted
+	# entries and must not be weakened to make them pass.
+
+	def update_rows(self, doc, user, rows):
+		return self.http(
+			user,
+			"/api/method/erpnext.controllers.accounts_controller.update_child_qty_rate",
+			{
+				"parent_doctype": "Sales Order",
+				"parent_doctype_name": doc.name,
+				"trans_items": json.dumps(rows),
+			},
+		)
+
+	def test_review_row_conversion_factor_sets_the_reference(self):
+		# Finding 1: the reference prices the stock a row delivers, qty times the row's own
+		# conversion factor, not the Item master's factor for that UOM.
+		uom = self.tag + "-case"
+		frappe.get_doc({"doctype": "UOM", "uom_name": uom}).insert()
+		item = frappe.get_doc("Item", self.item)
+		item.append("uoms", {"uom": uom, "conversion_factor": 12})
+		item.save()
+
+		def case_order(factor):
+			row = {
+				"item_code": self.item,
+				"uom": uom,
+				"conversion_factor": factor,
+				"qty": 1,
+				"rate": 120000,
+				"delivery_date": add_days(today(), 7),
+			}
+			return self.order(items=[row])
+
+		# 12 units for 120000 is the list price: no approval needed.
+		self.submit(case_order(12), self.rep)
+		# 15 units for 120000 is 20.00% below list, so the rep alone is refused.
+		hidden = case_order(15)
+		self.assertEqual(hidden.items[0].conversion_factor, 15)
+		self.submit(hidden, self.rep, allowed=False)
+		# Update Items cannot raise the factor past the approval on record either.
+		doc = self.submit(case_order(12), self.rep)
+		row = doc.items[0]
+		status, body = self.update_rows(
+			doc,
+			self.rep,
+			[
+				{
+					"docname": row.name,
+					"item_code": row.item_code,
+					"uom": uom,
+					"conversion_factor": 15,
+					"qty": 1,
+					"rate": 120000,
+				}
+			],
+		)
+		self.assertNotEqual(status, 200, body)
+		self.assertLess(status, 500, body)
+		doc.reload()
+		self.assertEqual(doc.items[0].conversion_factor, 12)
+
+	def test_review_updates_that_leave_prices_alone_are_not_repriced(self):
+		# Finding 3: D1 and D24 re-check Update Items changes, and D7 leaves orders submitted
+		# before deployment unchanged. Other updates after submit are not re-priced.
+		legacy = self.submit(self.order(15), self.manager)
+		# An order submitted before deployment carries no evaluation at all.
+		frappe.db.set_value("Sales Order", legacy.name, dict.fromkeys(FIELDS), update_modified=False)
+		legacy.reload()
+		with self.actor(self.rep):
+			legacy.po_no = "PO-LEGACY"
+			legacy.save()
+		self.assertEqual(frappe.db.get_value("Sales Order", legacy.name, "po_no"), "PO-LEGACY")
+		# An approved order whose list price rose later keeps its approval for unrelated edits.
+		approved = self.submit(self.order(15), self.manager)
+		evidence = self.evidence(approved)
+		self.price.price_list_rate = 13000
+		self.price.save()
+		with self.actor(self.rep):
+			approved.po_no = "PO-APPROVED"
+			approved.save()
+		self.assertEqual(frappe.db.get_value("Sales Order", approved.name, "po_no"), "PO-APPROVED")
+		self.assertEqual(self.evidence(approved), evidence)
+		# A pricing change through Update Items is still checked against the current list price.
+		self.update(approved, self.rep, 8500, allowed=False)
+
+	def test_review_malformed_numbers_after_submit_are_refused_not_server_errors(self):
+		# Finding 8: a malformed number sent for a submitted order gets a refusal, not HTTP 500.
+		doc = self.submit(self.order(0), self.rep)
+		status, body = self.http(
+			self.rep,
+			f"/api/resource/Sales%20Order/{doc.name}",
+			{"additional_discount_percentage": "abc"},
+			"PUT",
+		)
+		self.assertLess(status, 500, body)
+		self.assertNotEqual(status, 200, body)
+
+	def test_review_a_second_rep_cannot_approve_the_manager_tier(self):
+		# Finding 2: a non-creator without an approval role is refused from 10.01% to 20.00%.
+		other = self.user("other-rep", ["Sales User"])
+		for pct in (10.01, 15, 20):
+			with self.subTest(pct=pct):
+				doc = self.order(pct)
+				self.submit(doc, other, allowed=False)
+				self.submit(doc, self.manager)
+
+	def test_review_submit_measures_the_submitted_prices(self):
+		# Finding 5: submit measures the document being submitted, not the saved draft.
+		doc = self.order(0)
+		doc.items[0].rate = 7000
+		self.submit(doc, self.rep, allowed=False)
+		self.assertEqual(frappe.db.get_value("Sales Order Item", doc.items[0].name, "rate"), 10000)
+
+	def test_review_rounding_is_half_up_not_up(self):
+		# Finding 7: 1000.01 basis points rounds half-up to 1000, so a rep may submit it alone.
+		# Rounding up (D3 option C, not chosen) would give 1001 and refuse the rep.
+		row = {"item_code": self.item, "qty": 2, "rate": 8999.99, "delivery_date": add_days(today(), 7)}
+		doc = self.order(items=[row])
+		self.assertEqual(measure_discount(doc), 1000)
+		self.submit(doc, self.rep)
+
+	def test_review_update_items_reprices_every_row(self):
+		# Finding 9: D24 re-resolves current prices for every row on an Update Items change,
+		# not only for the edited row.
+		second = (
+			frappe.get_doc(
+				{
+					"doctype": "Item",
+					"item_code": self.tag + "-b",
+					"item_name": self.tag + "-b",
+					"item_group": "All Item Groups",
+					"stock_uom": "Nos",
+					"is_stock_item": 0,
+					"is_sales_item": 1,
+				}
+			)
+			.insert()
+			.name
+		)
+		price_b = frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": second,
+				"price_list": self.price_list,
+				"price_list_rate": 10000,
+				"uom": "Nos",
+			}
+		).insert()
+		rows = [
+			{"item_code": code, "qty": 2, "rate": 8500, "delivery_date": add_days(today(), 7)}
+			for code in (self.item, second)
+		]
+		doc = self.submit(self.order(items=rows), self.manager)
+		price_b.price_list_rate = 20000
+		price_b.save()
+		first, other = doc.items
+		# Only the first row's quantity changes; the second row now sits far below its list price.
+		status, body = self.update_rows(
+			doc,
+			self.rep,
+			[
+				{"docname": first.name, "item_code": first.item_code, "qty": 3, "rate": 8500},
+				{"docname": other.name, "item_code": other.item_code, "qty": 2, "rate": 8500},
+			],
+		)
+		self.assertNotEqual(status, 200, body)
+		self.assertLess(status, 500, body)
+		doc.reload()
+		self.assertEqual(doc.items[0].qty, 2)
