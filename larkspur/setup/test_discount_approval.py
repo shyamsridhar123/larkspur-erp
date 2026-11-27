@@ -848,6 +848,68 @@ class TestDiscountApproval(IntegrationTestCase):
 		self.assertEqual(measure_discount(doc), 1000)
 		self.submit(doc, self.rep)
 
+	def test_review_row_factor_scales_a_price_in_the_row_uom(self):
+		# Re-review finding 1: a price held in the row's UOM assumes the Item master's factor for that
+		# UOM. A row with a larger factor delivers more stock for that price, so the reference scales by
+		# the row factor over the master factor.
+		uom = self.tag + "-crate"
+		frappe.get_doc({"doctype": "UOM", "uom_name": uom}).insert()
+		item = frappe.get_doc("Item", self.item)
+		item.append("uoms", {"uom": uom, "conversion_factor": 12})
+		item.save()
+		self.add_price(120000, uom=uom)
+
+		def crate_order(factor):
+			row = {
+				"item_code": self.item,
+				"uom": uom,
+				"conversion_factor": factor,
+				"qty": 1,
+				"rate": 120000,
+				"delivery_date": add_days(today(), 7),
+			}
+			return self.order(items=[row])
+
+		self.submit(crate_order(12), self.rep)
+		hidden = crate_order(15)
+		self.assertEqual(hidden.items[0].conversion_factor, 15)
+		# 15 units at the 12-unit price: 120000 against 150000 is 20.00% off.
+		self.assertEqual(measure_discount(hidden), 2000)
+		self.submit(hidden, self.rep, allowed=False)
+		doc = self.submit(crate_order(12), self.rep)
+		row = doc.items[0]
+		status, body = self.update_rows(
+			doc,
+			self.rep,
+			[
+				{
+					"docname": row.name,
+					"item_code": row.item_code,
+					"uom": uom,
+					"conversion_factor": 15,
+					"qty": 1,
+					"rate": 120000,
+				}
+			],
+		)
+		self.assertNotEqual(status, 200, body)
+		self.assertLess(status, 500, body)
+		doc.reload()
+		self.assertEqual(doc.items[0].conversion_factor, 12)
+
+	def test_review_overflowing_numbers_are_unmeasurable_not_errors(self):
+		# Re-review finding 4: a factor that parses but overflows is unmeasurable (-1), not an exception.
+		uom = self.tag + "-pallet"
+		frappe.get_doc({"doctype": "UOM", "uom_name": uom}).insert()
+		item = frappe.get_doc("Item", self.item)
+		item.append("uoms", {"uom": uom, "conversion_factor": 40})
+		item.save()
+		doc = self.order(0)
+		doc.items[0].uom = uom
+		doc.items[0].qty = 0
+		doc.items[0].conversion_factor = "1e999999"
+		self.assertEqual(measure_discount(doc), -1)
+
 	def test_review_update_items_reprices_every_row(self):
 		# Finding 9: D24 re-resolves current prices for every row on an Update Items change,
 		# not only for the edited row.
