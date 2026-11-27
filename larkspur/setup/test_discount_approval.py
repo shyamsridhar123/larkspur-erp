@@ -19,6 +19,7 @@ from wsgiref.simple_server import WSGIServer, make_server
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_datetime, now_datetime, today
+from frappe.utils.password import get_encryption_key
 from frappe.utils.response import json_handler
 
 from larkspur.discount_approval import FIELDS, measure_discount, reference_rate
@@ -52,6 +53,9 @@ class TestDiscountApproval(IntegrationTestCase):
 		setup_discount_approval()
 		cls.site = frappe.local.site
 		cls.sites_path = frappe.local.sites_path
+		# A fresh site (CI) has no encryption key yet. Write it now so the server process reads the
+		# same key; otherwise each process makes its own and API secrets fail to decrypt.
+		get_encryption_key()
 		ready = multiprocessing.Queue()
 		cls.server = multiprocessing.Process(target=_serve, args=(cls.site, cls.sites_path, ready))
 		cls.server.start()
