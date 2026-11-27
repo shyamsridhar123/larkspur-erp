@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 larkspur.patches.lfs_3_order_source
 larkspur.patches.lfs_1_discount_approval
+larkspur.patches.inc_9_order_source_no_copy

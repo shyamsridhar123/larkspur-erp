@@ -1,3 +1,6 @@
+from configparser import ConfigParser
+from pathlib import Path
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
@@ -147,10 +150,12 @@ class TestSalesOrderSource(IntegrationTestCase):
 			before = self.stored_sources()
 			for installer in installers:
 				frappe.get_attr(installer)()
+			self.assert_no_copy_enabled()
 			self.assertEqual(self.stored_sources(), before)
 			for _ in range(2):
 				setup_order_source()
 				execute()
+				self.assert_no_copy_enabled()
 				self.assertEqual(self.stored_sources(), before)
 				self.assertEqual(
 					frappe.db.count("Custom Field", {"dt": "Sales Order", "fieldname": FIELD}), 1
@@ -159,6 +164,7 @@ class TestSalesOrderSource(IntegrationTestCase):
 			field = frappe.get_doc("Custom Field", CUSTOM_FIELD)
 			field.reqd = 1
 			field.default = "Phone"
+			field.no_copy = 0
 			field.save()
 			for _ in range(2):
 				setup_order_source()
@@ -166,6 +172,7 @@ class TestSalesOrderSource(IntegrationTestCase):
 				field.reload()
 				self.assertEqual(field.reqd, 0)
 				self.assertFalse(field.default)
+				self.assert_no_copy_enabled()
 				self.assertEqual(self.stored_sources(), before)
 
 			doc = frappe.get_doc("Sales Order", self.orders[0])
@@ -173,16 +180,63 @@ class TestSalesOrderSource(IntegrationTestCase):
 			doc.save()
 			self.assertEqual(self.stored_sources(), before)
 		finally:
-			if frappe.db.exists("Custom Field", CUSTOM_FIELD):
-				metadata = {
-					key: value
-					for key, value in original.items()
-					if key not in ("name", "doctype", "creation", "modified", "owner", "modified_by")
-				}
-				frappe.get_doc("Custom Field", CUSTOM_FIELD).update(metadata).save()
-			else:
-				frappe.get_doc(original).insert()
+			self.restore_metadata(original)
+
+	def test_no_copy_patch_upgrades_existing_metadata_without_backfill(self):
+		from larkspur.patches.inc_9_order_source_no_copy import execute
+
+		patch = "larkspur.patches.inc_9_order_source_no_copy"
+		registry = ConfigParser(allow_no_value=True)
+		registry.read_string(Path(frappe.get_app_path("larkspur", "patches.txt")).read_text())
+		patches = list(registry["post_model_sync"])
+		self.assertEqual(patches.count(patch), 1)
+		self.assertGreater(patches.index(patch), patches.index("larkspur.patches.lfs_3_order_source"))
+		self.assertGreater(patches.index(patch), patches.index("larkspur.patches.lfs_1_discount_approval"))
+		self.assertNotIn(patch, registry["pre_model_sync"])
+
+		original = frappe.get_doc("Custom Field", CUSTOM_FIELD).as_dict()
+		self.schema_changed = True
+		try:
+			field = frappe.get_doc("Custom Field", CUSTOM_FIELD)
+			field.no_copy = 0
+			field.save()
 			frappe.clear_cache(doctype="Sales Order")
+			self.assertEqual(frappe.get_meta("Sales Order").get_field(FIELD).no_copy, 0)
+			for status in (0, 1, 2):
+				for source in (*CHANNELS, "Not recorded", None, ""):
+					doc = self.make_order("Phone" if source in (None, "") else source)
+					if status:
+						doc.submit()
+					if status == 2:
+						doc.cancel()
+					frappe.db.set_value("Sales Order", doc.name, FIELD, source)
+			before = self.stored_sources()
+			for _ in range(2):
+				execute()
+				self.assert_no_copy_enabled()
+				self.assertEqual(
+					frappe.db.count("Custom Field", {"dt": "Sales Order", "fieldname": FIELD}), 1
+				)
+				self.assertEqual(self.stored_sources(), before)
+		finally:
+			self.restore_metadata(original)
+
+	def assert_no_copy_enabled(self):
+		self.assertEqual(frappe.get_doc("Custom Field", CUSTOM_FIELD).no_copy, 1)
+		frappe.clear_cache(doctype="Sales Order")
+		self.assertEqual(frappe.get_meta("Sales Order").get_field(FIELD).no_copy, 1)
+
+	def restore_metadata(self, original):
+		if frappe.db.exists("Custom Field", CUSTOM_FIELD):
+			metadata = {
+				key: value
+				for key, value in original.items()
+				if key not in ("name", "doctype", "creation", "modified", "owner", "modified_by")
+			}
+			frappe.get_doc("Custom Field", CUSTOM_FIELD).update(metadata).save()
+		else:
+			frappe.get_doc(original).insert()
+		frappe.clear_cache(doctype="Sales Order")
 
 	def stored_sources(self):
 		return frappe.db.sql(
