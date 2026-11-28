@@ -10,6 +10,7 @@
 #
 #   bash sandbox/test-app.sh                                   # all larkspur tests
 #   bash sandbox/test-app.sh --module larkspur.setup.test_x    # extra args go to bench run-tests
+#   bash sandbox/test-app.sh --drop                            # drop the throwaway site and its database
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
@@ -26,6 +27,14 @@ bench_run() {
   dc run --rm --no-deps -T -e PYTHONDONTWRITEBYTECODE=1 -v "${repo}:${app}" \
     --entrypoint bash backend -c "cd /home/frappe/frappe-bench && $1"
 }
+
+if [ "${1:-}" = "--drop" ]; then  # a site that was never created is already dropped
+  if bench_run "test -d sites/${TEST_SITE}"; then
+    bench_run "bench drop-site ${TEST_SITE} --db-root-username root --db-root-password '${DB_ROOT_PASSWORD}' \
+      --no-backup --force"
+  fi
+  exit 0
+fi
 
 if ! bench_run "test -d sites/${TEST_SITE}"; then
   bench_run "bench new-site ${TEST_SITE} --mariadb-user-host-login-scope='%' \
