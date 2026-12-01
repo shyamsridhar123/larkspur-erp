@@ -16,14 +16,29 @@ code_paths = ["larkspur"]
 graph_paths = ["larkspur"]
 
 [engine]
-# The Claude CLI on this machine is not signed in; GitHub Copilot CLI is.
-command = "copilot"
+# Claude Code 2.1.295 on the Microsoft Foundry deployment claude-opus-5, signed in through az login. The operator's
+# environment sets ANTHROPIC_FOUNDRY_RESOURCE and ONTOFACTORY_ENGINE_TENANT. The path is relative to the repo root,
+# so run the factory from it.
+command = "../ontofactory/.tools/claude/2.1.295/claude.exe"
+model = "claude-opus-5"
 max_turns = 60
+
+[router]
+# Microsoft Decision-1.1 decides the lane from the issue text plus code-graph and ontology facts about the DocTypes
+# the issue names. The operator's environment sets ONTOFACTORY_DECISION_ENDPOINT, _DEPLOYMENT and _TENANT; without
+# them, or when a call fails, routing stops instead of falling back to another model.
+backend = "md1"
+
+[rules]
+# Decision-1.1's lane stands in both directions, below the keyword rule's lane too.
+router-downgrade = "block"
 
 [tests]
 # Frappe tests run inside the sandbox on a throwaway site (test.localhost), never the live site.
 command = "bash sandbox/test-app.sh"
 trusted_command = "bash sandbox/test-app.sh --module {module} --test {name}"
+# a fresh test site around each run at the base, so the base never reuses what the head's run migrated
+reset_command = "bash sandbox/test-app.sh --drop"
 
 [deploy]
 command = "bash sandbox/deploy.sh"
