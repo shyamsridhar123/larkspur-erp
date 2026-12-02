@@ -3,8 +3,9 @@
 ERPNext v16.61.0 sandbox for **Larkspur Field Supply Co.**, a fictitious wholesale distributor of
 irrigation supplies. Every company, person, and number here is made up. The repository is the
 test bed for `ontofactory`, a software factory that takes a GitHub issue to a merged, deployed and
-smoke-tested change. Microsoft Decision-1.1 picks each issue's lane from code-graph and ontology
-facts, and Claude Code agents on Microsoft Foundry write the plan, the code and the fixes.
+smoke-tested change. Microsoft Decision-1.1 picks each issue's lane from the issue text, and Claude
+Code agents on Microsoft Foundry write the plan, the code and the fixes. The code graph and the
+ontology of this repository's DocTypes feed the agents' briefs, impact lists and check rules.
 
 | Path | What it is |
 | --- | --- |

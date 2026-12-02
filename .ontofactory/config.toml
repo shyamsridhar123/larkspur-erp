@@ -24,8 +24,8 @@ model = "claude-opus-5"
 max_turns = 60
 
 [router]
-# Microsoft Decision-1.1 decides the lane from the issue text plus code-graph and ontology facts about the DocTypes
-# the issue names. The operator's environment sets ONTOFACTORY_DECISION_ENDPOINT, _DEPLOYMENT and _TENANT; without
+# Microsoft Decision-1.1 decides the lane from the issue text. The operator's environment sets
+# ONTOFACTORY_DECISION_ENDPOINT, _DEPLOYMENT and _TENANT; without
 # them, or when a call fails, routing stops instead of falling back to another model.
 backend = "md1"
 
