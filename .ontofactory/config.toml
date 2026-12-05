@@ -46,6 +46,10 @@ reset_command = "bash sandbox/test-app.sh --drop"
 
 [deploy]
 command = "bash sandbox/deploy.sh"
+# The release guard: after smoke passes, the running image becomes the last good one; after smoke fails, that image
+# runs again and smoke checks it. A rollback does not undo a migration that the failed release ran.
+good_command = "bash sandbox/deploy.sh --good"
+rollback_command = "bash sandbox/deploy.sh --rollback"
 
 [smoke]
 command = "python tests/smoke/run.py"
