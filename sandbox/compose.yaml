@@ -173,6 +173,32 @@ services:
     restart: on-failure
     networks: [frappe_network]
 
+  # The smoke checks, run by sandbox/smoke.sh only: the scenarios are agent-written code, so they get a container on
+  # the sandbox's network with a read-only root, no capabilities, uid 1000, and tests/smoke and the env files read-only.
+  # The container ends itself after an hour, so one that outlives the factory's run ends too.
+  smoke:
+    profiles: [smoke]
+    build:
+      context: .
+      dockerfile: smoke.Dockerfile
+    image: larkspur/smoke:dev
+    entrypoint: [timeout, -s, KILL, "3600"]
+    networks: [frappe_network]
+    read_only: true
+    tmpfs: [/tmp]
+    shm_size: 1gb
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    working_dir: /work
+    environment:
+      HOME: /tmp
+      SMOKE_BASE_URL: http://frontend:8080
+    volumes:
+      - {type: bind, source: ../tests/smoke, target: /work/tests/smoke, read_only: true}
+      - {type: bind, source: ./.env.example, target: /work/sandbox/.env.example, read_only: true}
+      - {type: bind, source: ./.env, target: /work/sandbox/.env, read_only: true}
+
 networks:
   frappe_network:
     driver: bridge

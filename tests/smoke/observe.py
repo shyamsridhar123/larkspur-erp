@@ -9,15 +9,24 @@ so a time filter gives false positives. Prints JSON and exits 0; the factory dec
 incident is.
 """
 
-from __future__ import annotations
+import os
+import sys
+
+# Python puts this script's folder first on sys.path, and agents write the files next to it: a json.py there would run
+# as you in place of the standard library. So the folder leaves sys.path before any other import, and run.py loads by
+# its path. site has loaded os and sys before this script starts.
+_HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path[:] = [p for p in sys.path if os.path.realpath(p or os.curdir) != _HERE]
 
 import argparse
+import importlib.util
 import json
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run import Session, load_env
+_spec = importlib.util.spec_from_file_location("run", os.path.join(_HERE, "run.py"))
+_run = sys.modules["run"] = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_run)
+Session, load_env = _run.Session, _run.load_env
 
 
 def _session() -> Session:

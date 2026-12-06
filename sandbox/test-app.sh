@@ -3,7 +3,7 @@
 # (test.localhost), the way CI does. The live site (larkspur.localhost) is never used, and the
 # running services keep the deployed image.
 #
-# Each bench command runs in a one-off container from the deployed image with this repository's
+# Each bench command runs in a one-off container from the deployed image with a copy of this repository's
 # working tree bind-mounted over the app baked into the image, so a branch's new code, patches and
 # tests are what get migrated and tested. (Until 2026-11-26 this script ran tests inside the live
 # backend container, which held the last deployed commit, not the branch under test.)
@@ -14,18 +14,24 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
-[ -f .env ] || cp .env.example .env
-set -a; . ./.env; set +a
+. ./env.sh
 TEST_SITE="${TEST_SITE:-test.localhost}"
 export MSYS_NO_PATHCONV=1  # Git Bash: keep container paths such as /home/frappe intact
 
-repo="$(cd .. && (pwd -W 2>/dev/null || pwd))"  # a Windows path for Docker Desktop under Git Bash
+# The container gets a copy of the files git lists (tracked ones, and untracked ones .gitignore does not cover), never
+# the checkout: the tests are agent-written code, and the checkout's .git holds hooks and config that git runs on the
+# host. The copy goes when this script ends.
+copy="$(mktemp -d)"
+trap 'rm -rf "$copy"' EXIT
+git -C .. -c core.hooksPath=/dev/null -c core.fsmonitor=false ls-files -z --cached --others --exclude-standard \
+  | tar -C .. --null -T - --ignore-failed-read -cf - | tar -C "$copy" -xf -
+repo="$(cd "$copy" && (pwd -W 2>/dev/null || pwd))"  # a Windows path for Docker Desktop under Git Bash
 app=/home/frappe/frappe-bench/apps/larkspur
 
 dc() { docker compose --env-file .env -f compose.yaml "$@"; }
-bench_run() {
+bench_run() {  # each container ends itself after an hour, so one that outlives the factory's run ends too
   dc run --rm --no-deps -T -e PYTHONDONTWRITEBYTECODE=1 -v "${repo}:${app}" \
-    --entrypoint bash backend -c "cd /home/frappe/frappe-bench && $1"
+    --entrypoint timeout backend -s KILL 3600 bash -c "cd /home/frappe/frappe-bench && $1"
 }
 
 if [ "${1:-}" = "--drop" ]; then  # a site that was never created is already dropped

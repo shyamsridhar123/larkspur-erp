@@ -7,6 +7,8 @@ github = "shyamsridhar123/larkspur-erp"
 default_branch = "main"
 # Agents may not change the sandbox infrastructure or the smoke harness; a person does.
 protected_paths = ["sandbox/", "tests/smoke/run.py", "tests/smoke/observe.py"]
+# The factory acts as its GitHub App, ontofactory-dark-factory, with the key in ~/.ontofactory/github-app/.
+github_app = true
 
 [ontology]
 # DocType metadata: the app, plus ERPNext and Frappe core extracted from frappe/erpnext:v16.61.0
@@ -17,11 +19,20 @@ graph_paths = ["larkspur"]
 
 [engine]
 # Claude Code 2.1.295 on the Microsoft Foundry deployment claude-opus-5, signed in through az login. The operator's
-# environment sets ANTHROPIC_FOUNDRY_RESOURCE and ONTOFACTORY_ENGINE_TENANT. The path is relative to the repo root,
-# so run the factory from it.
+# environment, or their operator.env file, sets ANTHROPIC_FOUNDRY_RESOURCE and ONTOFACTORY_ENGINE_TENANT. Each call
+# runs in the agent cell, a Linux container with no credential whose one route out is the model gateway, so the
+# Windows command below is used only with cell = false. The path is relative to the repo root.
 command = "../ontofactory/.tools/claude/2.1.295/claude.exe"
 model = "claude-opus-5"
 max_turns = 60
+cell = true
+# A call starts only while the day's agent calls (UTC) cost less than this, by Claude Code's estimates or, when that is
+# more, the model gateway's meter.
+day_cap_usd = 20.0
+# The gateway meters each reply at these prices in USD per million tokens of input, cache write, cache read and output:
+# Claude Opus 5's standard API prices, which Foundry charges too. It refuses model calls once the day's metered cost
+# reaches day_cap_usd plus 10 USD.
+usd_per_mtok = [5, 6.25, 0.5, 25]
 
 [router]
 # Microsoft Decision-1.1 decides the lane from the issue text. The operator's environment sets
@@ -40,16 +51,30 @@ trusted_command = "bash sandbox/test-app.sh --module {module} --test {name}"
 # a fresh test site around each run at the base, so the base never reuses what the head's run migrated
 reset_command = "bash sandbox/test-app.sh --drop"
 
+[ci]
+# The check cell: this command runs on a clean checkout of each pushed head, and the App posts the result as the
+# factory-ci check run that the main branch ruleset requires. Actions results no longer gate the ci stage.
+command = "bash sandbox/test-app.sh"
+
 [deploy]
 command = "bash sandbox/deploy.sh"
+# The release guard: after smoke passes, the running image becomes the last good one; after smoke fails, that image
+# runs again and smoke checks it. A rollback does not undo a migration that the failed release ran.
+good_command = "bash sandbox/deploy.sh --good"
+rollback_command = "bash sandbox/deploy.sh --rollback"
 
 [smoke]
-command = "python tests/smoke/run.py"
+# In a container of the sandbox's smoke service, never on the host: the scenarios are agent-written code.
+command = "bash sandbox/smoke.sh"
 
 [approval]
 # Approvals in this sandbox are simulated and every artifact says so.
 approver = "sandbox-operator (simulated Larkspur approver)"
 card_approvers = ["sandbox-operator"]
+
+[intake]
+# The repository is public, so the runner takes only an issue that one of these logins opened and labeled factory:go.
+allow = ["shyamsridhar123"]
 
 [tools]
 graphify = "../ontofactory/.tools/graphify/Scripts/graphify.exe"
