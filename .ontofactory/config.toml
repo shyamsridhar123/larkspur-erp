@@ -26,8 +26,13 @@ command = "../ontofactory/.tools/claude/2.1.295/claude.exe"
 model = "claude-opus-5"
 max_turns = 60
 cell = true
-# A call starts only while the day's agent calls (UTC) cost less than this, by Claude Code's estimates.
+# A call starts only while the day's agent calls (UTC) cost less than this, by Claude Code's estimates or, when that is
+# more, the model gateway's meter.
 day_cap_usd = 20.0
+# The gateway meters each reply at these prices in USD per million tokens of input, cache write, cache read and output:
+# Claude Opus 5's standard API prices, which Foundry charges too. It refuses model calls once the day's metered cost
+# reaches day_cap_usd plus 10 USD.
+usd_per_mtok = [5, 6.25, 0.5, 25]
 
 [router]
 # Microsoft Decision-1.1 decides the lane from the issue text. The operator's environment sets
