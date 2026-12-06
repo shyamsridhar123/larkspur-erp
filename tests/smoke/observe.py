@@ -18,10 +18,10 @@ import sys
 _HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path[:] = [p for p in sys.path if os.path.realpath(p or os.curdir) != _HERE]
 
-import argparse  # noqa: E402
-import importlib.util  # noqa: E402
-import json  # noqa: E402
-from pathlib import Path  # noqa: E402
+import argparse
+import importlib.util
+import json
+from pathlib import Path
 
 _spec = importlib.util.spec_from_file_location("run", os.path.join(_HERE, "run.py"))
 _run = sys.modules["run"] = importlib.util.module_from_spec(_spec)
