@@ -59,7 +59,8 @@ good_command = "bash sandbox/deploy.sh --good"
 rollback_command = "bash sandbox/deploy.sh --rollback"
 
 [smoke]
-command = "python tests/smoke/run.py"
+# In a container of the sandbox's smoke service, never on the host: the scenarios are agent-written code.
+command = "bash sandbox/smoke.sh"
 
 [approval]
 # Approvals in this sandbox are simulated and every artifact says so.

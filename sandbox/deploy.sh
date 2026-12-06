@@ -8,8 +8,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
-[ -f .env ] || cp .env.example .env
-set -a; . ./.env; set +a
+. ./env.sh
 
 image="${LARKSPUR_IMAGE:-larkspur/erpnext:dev}"
 good="${image%:*}:good"

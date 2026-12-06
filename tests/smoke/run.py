@@ -176,7 +176,7 @@ def discover(selector: str | None):
 
 def main(argv: list[str]) -> int:
 	env = load_env()
-	base = f"http://localhost:{env.get('HTTP_PORT', '8088')}"
+	base = os.environ.get("SMOKE_BASE_URL") or f"http://localhost:{env.get('HTTP_PORT', '8088')}"  # smoke.sh sets it
 	results = []
 	try:
 		ctx = Ctx(base, env)
